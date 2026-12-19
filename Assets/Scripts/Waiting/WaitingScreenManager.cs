@@ -22,7 +22,11 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private Image leftChefImage;
     [SerializeField] private Image rightChefImage;
 
+<<<<<<< HEAD
     [Header("상단 주제 & 타이머 & 레시피북")]
+=======
+    [Header("상단 주제 & 레시피북")]
+>>>>>>> 3739f756190be87b365ee71a4ddd55536853b16e
     [SerializeField] private TextMeshProUGUI themeText;
     [SerializeField] private TextMeshProUGUI timerText;
     [SerializeField] private Image timerBarFillImage;
@@ -198,6 +202,12 @@ public class WaitingScreenManager : MonoBehaviour
                 ? $"주제: {GameSession.TargetDish.ToKorean()}"
                 : $"주제: {hint}";
         }
+<<<<<<< HEAD
+=======
+
+        if (difficultyText != null)
+            difficultyText.text = $"난이도: {GameSession.Difficulty.ToKorean()}";
+>>>>>>> 3739f756190be87b365ee71a4ddd55536853b16e
     }
 
     private void ClearSessionSelection()
