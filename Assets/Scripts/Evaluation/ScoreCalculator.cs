@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 점수 배점. EvaluationManager 인스펙터에서 바로 조정할 수 있다.
+/// 기획: 퍼포먼스 비중 > 시간 보너스 비중, 퍼포먼스는 음수 가능.
+/// </summary>
+[Serializable]
+public class ScoreSettings
+{
+    [Header("레시피 점수 (심사위원)")]
+    [Tooltip("주제 요리 레시피에 있는 재료 1개당")]
+    public int correctIngredientPoints = 10;
+    [Tooltip("레시피에 없는 재료 1개당 감점")]
+    public int wrongIngredientPenalty = 5;
+    [Tooltip("완성된 요리가 주제 요리(심사위원 선호 요리)와 같을 때")]
+    public int dishMatchBonus = 20;
+    [Tooltip("고른 재료가 레시피북과 정확히 일치할 때 (빠진 것도 남는 것도 없음)")]
+    public int exactRecipeBonus = 15;
+    [Tooltip("미니게임 성공 1회당")]
+    public int minigameSuccessPoints = 8;
+    [Tooltip("미니게임 실패 1회당 감점")]
+    public int minigameFailPenalty = 4;
+
+    [Header("히든 재료 보너스")]
+    [Tooltip("심사위원이 말하지 않은 재료를 썼을 때 1개당")]
+    public int hiddenIngredientBonus = 15;
+
+    [Header("퍼포먼스 (박수 − 야유, 음수 가능)")]
+    public float performanceWeight = 1f;
+    public int performanceMin = -40;
+    public int performanceMax = 40;
+
+    [Header("시간 보너스 (비중 낮게)")]
+    [Tooltip("남은 시간 / 제한 시간 비율 × 이 값")]
+    public int timeBonusMax = 10;
+
+    [Header("라이벌 점수 (난이도별 기준 ± 랜덤)")]
+    public int rivalEasy = 45;
+    public int rivalNormal = 65;
+    public int rivalHard = 85;
+    public int rivalRandomRange = 5;
+
+    [Header("관객 반응 (최종 점수 기준)")]
+    [Tooltip("총점이 이 값 이상이면 박수, 미만이면 야유")]
+    public int applauseThreshold = 60;
+
+    [Header("심사 컷씬 판정")]
+    [Tooltip("레시피 + 히든 보너스가 이 값 이상이면 맛있게 먹고, 미만이면 기침")]
+    public int goodDishThreshold = 40;
+
+    public int RivalBase(Difficulty difficulty) => difficulty switch
+    {
+        Difficulty.Easy => rivalEasy,
+        Difficulty.Hard => rivalHard,
+        _ => rivalNormal
+    };
+}
+
+/// <summary>점수 계산 결과 (평가 화면에 한 줄씩 보여 줄 값)</summary>
+public class ScoreBreakdown
+{
+    public Dish TargetDish;
+    public Dish MadeDish;
+    public readonly List<Ingredient> UsedHiddenIngredients = new List<Ingredient>();
+
+    /// <summary>레시피북과 정확히 일치</summary>
+    public bool ExactRecipe;
+
+    public int RecipeScore;
+    public int HiddenBonus;
+    public int PerformanceScore;
+    public int TimeBonus;
+    public int Total;
+    public int RivalScore;
+
+    /// <summary>요리 자체가 맛있는지 (심사 컷씬: 먹기 / 기침)</summary>
+    public bool DishIsGood;
+
+    /// <summary>최종 점수가 기준 이상이면 관객 박수, 아니면 야유</summary>
+    public bool CrowdCheers;
+
+    /// <summary>라이벌 이상이면 승리 (동점 포함)</summary>
+    public bool Win => Total >= RivalScore;
+}
+
+public static class ScoreCalculator
+{
+    /// <summary>GameSession에 쌓인 값으로 점수를 계산한다</summary>
+    public static ScoreBreakdown Calculate(ScoreSettings s, System.Random rng = null)
+    {
+        rng ??= new System.Random();
+        var b = new ScoreBreakdown
+        {
+            TargetDish = GameSession.TargetDish,
+            MadeDish = RecipeBook.FindBestMatch(GameSession.SelectedIngredients, GameSession.TargetDish)
+        };
+
+        // 1) 레시피 점수: 재료 적합도 + 요리 일치 + 미니게임 결과
+        int recipe = 0;
+        foreach (Ingredient ingredient in GameSession.SelectedIngredients)
+        {
+            bool inRecipe = RecipeBook.Contains(b.TargetDish, ingredient);
+            recipe += inRecipe ? s.correctIngredientPoints : -s.wrongIngredientPenalty;
+
+            if (inRecipe && GameSession.HiddenIngredients.Contains(ingredient))
+            {
+                b.UsedHiddenIngredients.Add(ingredient);
+            }
+        }
+        if (b.MadeDish != Dish.None && b.MadeDish == b.TargetDish)
+        {
+            recipe += s.dishMatchBonus;
+        }
+        b.ExactRecipe = RecipeBook.IsExactMatch(b.TargetDish, GameSession.SelectedIngredients);
+        if (b.ExactRecipe)
+        {
+            recipe += s.exactRecipeBonus;
+        }
+        foreach (MinigameResult result in GameSession.MinigameResults)
+        {
+            recipe += result.Success ? s.minigameSuccessPoints : -s.minigameFailPenalty;
+        }
+        b.RecipeScore = Mathf.Max(0, recipe);
+
+        // 2) 히든 재료 보너스
+        b.HiddenBonus = b.UsedHiddenIngredients.Count * s.hiddenIngredientBonus;
+
+        // 3) 퍼포먼스 (음수 가능)
+        b.PerformanceScore = Mathf.Clamp(
+            Mathf.RoundToInt(GameSession.PerformanceScore * s.performanceWeight),
+            s.performanceMin, s.performanceMax);
+
+        // 4) 시간 보너스
+        float ratio = GameSession.TotalTimeSeconds > 0f
+            ? Mathf.Clamp01(GameSession.RemainingTimeSeconds / GameSession.TotalTimeSeconds)
+            : 0f;
+        b.TimeBonus = Mathf.RoundToInt(ratio * s.timeBonusMax);
+
+        b.Total = b.RecipeScore + b.HiddenBonus + b.PerformanceScore + b.TimeBonus;
+        b.DishIsGood = b.RecipeScore + b.HiddenBonus >= s.goodDishThreshold;
+        b.CrowdCheers = b.Total >= s.applauseThreshold;
+
+        // 5) 라이벌
+        int range = Mathf.Max(0, s.rivalRandomRange);
+        b.RivalScore = Mathf.Max(0, s.RivalBase(GameSession.Difficulty) + rng.Next(-range, range + 1));
+
+        return b;
+    }
+}

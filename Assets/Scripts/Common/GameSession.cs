@@ -1,0 +1,181 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>미니게임 한 번의 결과</summary>
+public readonly struct MinigameResult
+{
+    public Ingredient Ingredient { get; }
+    public MinigameType Type { get; }
+    public bool Success { get; }
+
+    public MinigameResult(Ingredient ingredient, MinigameType type, bool success)
+    {
+        Ingredient = ingredient;
+        Type = type;
+        Success = success;
+    }
+}
+
+/// <summary>
+/// 한 판의 진행 상황을 씬이 바뀌어도 유지하는 저장소.
+/// 시작 화면 → 대기 화면 → 미니게임 → 평가 화면이 모두 여기에 기록하고 읽는다.
+///
+/// 누가 무엇을 부르나
+/// - 시작 화면: StartNewRound(난이도)
+/// - 대기 화면: SetupTheme() → 주제·레시피북 공개 재료 결정
+///             TrySelectIngredient() / DeselectIngredient() (2~4개), CanStartCooking
+/// - 미니게임: GetCookingQueue()로 할 미니게임 순서를 받고, 끝나면 ReportMinigame(...)
+/// - 전체 타이머: TotalTimeSeconds, RemainingTimeSeconds
+/// - 평가 화면: 위 값으로 점수 계산
+/// </summary>
+public static class GameSession
+{
+    public const int MinSelectedIngredients = 2;
+    public const int MaxSelectedIngredients = 4;
+
+    /// <summary>미니게임 성공 시 박수 / 실패 시 야유 기본 점수</summary>
+    public const int DefaultApplausePoints = 5;
+    public const int DefaultBooPoints = 5;
+
+    public static Difficulty Difficulty { get; set; } = Difficulty.Normal;
+
+    /// <summary>이번 판 주제가 가리키는 요리 (심사위원이 원하는 요리)</summary>
+    public static Dish TargetDish { get; set; } = Dish.None;
+
+    /// <summary>심사위원이 처음 제시한 재료 (레시피북에 공개된 재료)</summary>
+    public static readonly List<Ingredient> RevealedIngredients = new List<Ingredient>();
+
+    /// <summary>심사위원이 말하지 않은 히든 재료 (레시피북의 ? 칸). 쓰면 추가 점수</summary>
+    public static readonly List<Ingredient> HiddenIngredients = new List<Ingredient>();
+
+    /// <summary>플레이어가 고른 재료 (2~4개)</summary>
+    public static readonly List<Ingredient> SelectedIngredients = new List<Ingredient>();
+
+    public static readonly List<MinigameResult> MinigameResults = new List<MinigameResult>();
+
+    /// <summary>퍼포먼스 점수 (관객 박수는 +, 야유는 −). 음수가 될 수 있다</summary>
+    public static int PerformanceScore { get; private set; }
+    public static int ApplauseCount { get; private set; }
+    public static int BooCount { get; private set; }
+
+    public static float TotalTimeSeconds { get; set; } = 180f;
+    public static float RemainingTimeSeconds { get; set; }
+
+    /// <summary>대기 화면을 거쳐 재료가 정해졌는지</summary>
+    public static bool HasData => TargetDish != Dish.None || SelectedIngredients.Count > 0;
+
+    /// <summary>새 판 시작: 난이도만 남기고 모두 비운다</summary>
+    public static void StartNewRound(Difficulty difficulty)
+    {
+        Difficulty = difficulty;
+        TargetDish = Dish.None;
+        RevealedIngredients.Clear();
+        HiddenIngredients.Clear();
+        SelectedIngredients.Clear();
+        MinigameResults.Clear();
+        PerformanceScore = 0;
+        ApplauseCount = 0;
+        BooCount = 0;
+        RemainingTimeSeconds = 0f;
+    }
+
+    /// <summary>관객 박수: 퍼포먼스 점수 +points</summary>
+    public static void AddApplause(int points)
+    {
+        PerformanceScore += Mathf.Abs(points);
+        ApplauseCount++;
+    }
+
+    /// <summary>관객 야유: 퍼포먼스 점수 −points</summary>
+    public static void AddBoo(int points)
+    {
+        PerformanceScore -= Mathf.Abs(points);
+        BooCount++;
+    }
+
+    public static void RecordMinigame(Ingredient ingredient, MinigameType type, bool success)
+    {
+        MinigameResults.Add(new MinigameResult(ingredient, type, success));
+    }
+
+    /// <summary>
+    /// 미니게임이 끝났을 때 한 번 부른다. 결과를 기록하고 성공이면 박수, 실패면 야유.
+    /// 미니게임 도중 따로 박수·야유를 주고 싶으면 AddApplause / AddBoo를 직접 쓰면 된다.
+    /// </summary>
+    public static void ReportMinigame(Ingredient ingredient, MinigameType type, bool success,
+        int applausePoints = DefaultApplausePoints, int booPoints = DefaultBooPoints)
+    {
+        RecordMinigame(ingredient, type, success);
+        if (success) AddApplause(applausePoints);
+        else AddBoo(booPoints);
+    }
+
+    /// <summary>
+    /// 대기 화면 진입 시: 주제 요리를 정하고, 난이도에 맞춰 레시피북 공개 재료와
+    /// 심사위원이 몰래 선호하는 히든 재료 1개를 고른다.
+    /// target을 비우면 4가지 요리 중 랜덤.
+    /// </summary>
+    public static void SetupTheme(Dish target = Dish.None, System.Random rng = null)
+    {
+        rng ??= new System.Random();
+        if (target == Dish.None)
+        {
+            target = RecipeBook.AllDishes[rng.Next(RecipeBook.AllDishes.Length)];
+        }
+
+        TargetDish = target;
+        RevealedIngredients.Clear();
+        HiddenIngredients.Clear();
+        SelectedIngredients.Clear();
+
+        List<Ingredient> recipe = RecipeBook.GetIngredients(target);
+        Shuffle(recipe, rng);
+
+        int reveal = RecipeBook.RevealCount(Difficulty, recipe.Count);
+        for (int i = 0; i < reveal; i++) RevealedIngredients.Add(recipe[i]);
+
+        // 히든 재료: 가능하면 공개되지 않은 재료 중에서
+        if (recipe.Count > 0)
+        {
+            int hiddenIndex = reveal < recipe.Count ? rng.Next(reveal, recipe.Count) : rng.Next(recipe.Count);
+            HiddenIngredients.Add(recipe[hiddenIndex]);
+        }
+    }
+
+    /// <summary>레시피북에서 이 재료를 보여 줘도 되는지 (안 되면 ? 칸)</summary>
+    public static bool IsRevealed(Ingredient ingredient) => RevealedIngredients.Contains(ingredient);
+
+    public static bool CanStartCooking =>
+        SelectedIngredients.Count >= MinSelectedIngredients && SelectedIngredients.Count <= MaxSelectedIngredients;
+
+    /// <summary>재료 선택. 이미 골랐거나 4개가 찼으면 false</summary>
+    public static bool TrySelectIngredient(Ingredient ingredient)
+    {
+        if (SelectedIngredients.Contains(ingredient)) return false;
+        if (SelectedIngredients.Count >= MaxSelectedIngredients) return false;
+        SelectedIngredients.Add(ingredient);
+        return true;
+    }
+
+    public static bool DeselectIngredient(Ingredient ingredient) => SelectedIngredients.Remove(ingredient);
+
+    /// <summary>고른 재료마다 어떤 미니게임을 할지 (고른 순서대로)</summary>
+    public static List<RecipeBook.Step> GetCookingQueue()
+    {
+        var queue = new List<RecipeBook.Step>();
+        foreach (Ingredient ingredient in SelectedIngredients)
+        {
+            queue.Add(new RecipeBook.Step(ingredient, RecipeBook.GetMinigame(TargetDish, ingredient)));
+        }
+        return queue;
+    }
+
+    private static void Shuffle<T>(IList<T> list, System.Random rng)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+}
