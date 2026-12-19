@@ -30,6 +30,9 @@ public static class DemoRecordMenu
     [MenuItem("Tools/요리왕/자르기 미니게임 데모 녹화")]
     public static void RecordCut() => Record(GameScenes.CutMinigame, "cut_demo", "자르기 미니게임 씬 만들기");
 
+    [MenuItem("Tools/요리왕/볶기 미니게임 데모 녹화")]
+    public static void RecordStirFry() => Record(GameScenes.StirFryMinigame, "stirfry_demo", "볶기 미니게임 씬 만들기");
+
     private static void Record(string sceneName, string folderName, string builderMenu)
     {
         string scenePath = "Assets/Scenes/" + sceneName + ".unity";
