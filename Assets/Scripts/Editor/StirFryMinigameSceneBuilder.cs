@@ -67,7 +67,7 @@ public static class StirFryMinigameSceneBuilder
         pan.preserveAspect = panIdle != null;
         pan.raycastTarget = false;
         pan.rectTransform.pivot = panIdle != null ? new Vector2(0.36f, 0.05f) : new Vector2(0.35f, 0.3f);
-        pan.rectTransform.anchoredPosition = new Vector2(0f, -55f);
+        pan.rectTransform.anchoredPosition = new Vector2(0f, -115f); // 팬 바닥이 화구 받침 위에 닿게
 
         // 불꽃(성공) · 연기(실패): 팬 왼쪽에 겹쳐서 (420×308 1.35배). 없으면 글자로 대신
         GameObject flame = MakeEffect(p, "Flame", flameArt, "화르륵!", new Color(1f, 0.55f, 0.1f));
@@ -135,13 +135,13 @@ public static class StirFryMinigameSceneBuilder
         GameObject effect;
         if (art != null)
         {
-            Image image = SpriteBox(parent, name, new Vector2(-220f, 110f), art, new Vector2(567f, 416f));
+            Image image = SpriteBox(parent, name, new Vector2(-220f, 50f), art, new Vector2(567f, 416f)); // 팬과 같이 내려서 팬 왼쪽에
             image.preserveAspect = true;
             effect = image.gameObject;
         }
         else
         {
-            TextMeshProUGUI text = MakeText(parent, name, fallbackText, 64f, new Vector2(-330f, 170f), new Vector2(400f, 100f), fallbackColor, TextAlignmentOptions.Center, true);
+            TextMeshProUGUI text = MakeText(parent, name, fallbackText, 64f, new Vector2(-330f, 110f), new Vector2(400f, 100f), fallbackColor, TextAlignmentOptions.Center, true);
             ApplyOutline(text, Color.white, 1f);
             effect = text.gameObject;
         }
