@@ -421,7 +421,7 @@ public class EvaluationManager : MonoBehaviour
         }
 
         string stars = new string('★', r.DishQuality) + new string('☆', 3 - r.DishQuality);
-        string dishName = r.MadeRecipe?.Name ?? r.MadeDish.ToKorean();
+        string dishName = r.MadeRecipe != null ? r.MadeRecipe.Name : "정체불명의 요리";
         string line = $"{dishName} · 퀄리티 {stars}";
         if (r.MadeDish != r.TargetDish) line += $"\n(주제: {r.TargetDish.ToKorean()})";
         if (r.ExactRecipe) line += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";

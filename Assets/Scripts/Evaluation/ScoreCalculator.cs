@@ -110,7 +110,8 @@ public static class ScoreCalculator
         var b = new ScoreBreakdown
         {
             TargetDish = GameSession.TargetDish,
-            MadeRecipe = RecipeBook.FindBestRecipe(GameSession.SelectedIngredients, GameSession.TargetDish)
+            // 고른 재료가 레시피와 정확히 같을 때만 그 요리로 인정 (하나라도 빠지거나 남으면 정체불명의 요리)
+            MadeRecipe = RecipeBook.FindExactRecipe(GameSession.SelectedIngredients)
         };
         b.MadeDish = b.MadeRecipe?.Dish ?? Dish.None;
 
@@ -127,21 +128,10 @@ public static class ScoreCalculator
             return b;
         }
 
-        // 1) 엉뚱한 재료 판정: 완성된 레시피에 없는 재료.
-        //    맞는 재료보다 엉뚱한 재료가 같거나 많으면 그 레시피로 볼 수 없다 → 정체불명의 요리 (주제 요리 기준으로 다시 판정)
-        //    예) 계란·쌀·면·양상추 → 계란초밥과 2개만 겹치고 2개는 엉뚱함 → 정체불명의 요리
-        int matched = SplitIngredients(b.MadeRecipe, b.TargetDish, b.WrongIngredients);
-        if (b.MadeRecipe != null && b.WrongIngredients.Count >= matched)
-        {
-            b.MysteryDish = true;
-            b.MadeRecipe = null;
-            b.MadeDish = Dish.None;
-            SplitIngredients(null, b.TargetDish, b.WrongIngredients);
-        }
-        else if (b.MadeRecipe == null && GameSession.SelectedIngredients.Count > 0)
-        {
-            b.MysteryDish = true;
-        }
+        // 1) 레시피에 없는 조합이면 "정체불명의 요리". 이때 엉뚱한 재료는 주제 요리에 안 쓰는 재료
+        //    예) 고기·면 / 계란·쌀·면·양상추 → 정체불명의 요리
+        b.MysteryDish = b.MadeRecipe == null;
+        SplitIngredients(b.MadeRecipe, b.TargetDish, b.WrongIngredients);
 
         // 레시피 점수: 맞는 재료 +, 엉뚱한 재료 − (+ 요리 일치 + 미니게임 결과)
         int recipe = 0;
