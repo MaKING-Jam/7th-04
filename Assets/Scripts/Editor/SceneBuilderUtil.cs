@@ -27,6 +27,20 @@ public static class SceneBuilderUtil
     /// 스프라이트 불러오기. 처음 가져온 이미지는 Sprite·밉맵 끔·무압축으로 바꿔 다시 가져온다 (도트 그림이 흐려지지 않게).
     /// 파일이 없으면 null을 돌려주고, 그 자리는 회색 자리표시로 남는다.
     /// </summary>
+    /// <summary>9칸 자르기(Sliced)용 테두리(왼쪽, 아래, 오른쪽, 위 px)를 지정해서 불러온다</summary>
+    public static Sprite LoadSprite(string path, Vector4 border)
+    {
+        Sprite sprite = LoadSprite(path);
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (sprite != null && importer != null && importer.spriteBorder != border)
+        {
+            importer.spriteBorder = border;
+            importer.SaveAndReimport();
+            sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+        return sprite;
+    }
+
     public static Sprite LoadSprite(string path)
     {
         var importer = AssetImporter.GetAtPath(path) as TextureImporter;
@@ -109,6 +123,7 @@ public static class SceneBuilderUtil
         {
             instruction.rectTransform.anchoredPosition = new Vector2(0f, 320f);
             instruction.color = WoodAccent;
+            ApplyOutline(instruction, Color.white, 1f); // 나무결 위에서도 읽히게 제목과 같은 흰 테두리
         }
         if (subText != null) subText.color = WoodInk;
         if (result != null)
@@ -141,7 +156,9 @@ public static class SceneBuilderUtil
         }
 
         string folder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(font)).Replace('\\', '/');
-        string path = $"{folder}/{font.name} - Outline.mat";
+        // 흰 테두리는 "- Outline.mat", 다른 색은 색 이름을 붙여 따로 (같은 파일을 덮어써 다른 글자 테두리가 바뀌지 않게)
+        string suffix = color == Color.white ? "" : " " + ColorUtility.ToHtmlStringRGB(color);
+        string path = $"{folder}/{font.name} - Outline{suffix}.mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (material == null)
         {
@@ -185,6 +202,91 @@ public static class SceneBuilderUtil
         Link(minigame, "resultBanner.image", banner);
         Link(minigame, "resultBanner.successSprite", success);
         Link(minigame, "resultBanner.failSprite", fail);
+    }
+
+    public static readonly Color Cream = new Color(1f, 0.94f, 0.78f);
+
+    /// <summary>
+    /// 왼쪽 위 남은 시간 칸. 시계 그림(timer_pill.png)이 있으면 그림 오른쪽 칸에 "00:00"만 쓰고 compact = true,
+    /// 없으면 예전처럼 흰 상자에 "남은 시간 00:00".
+    /// </summary>
+    public static TextMeshProUGUI MakeTimerPill(Transform parent, out bool compact) => MakeTimerPill(parent, out compact, new Vector2(-815f, 476f));
+
+    public static TextMeshProUGUI MakeTimerPill(Transform parent, out bool compact, Vector2 position)
+    {
+        Sprite art = LoadSprite(SpriteFolder + "minigame/timer_pill.png");
+        compact = art != null;
+        if (!compact)
+        {
+            Image pill = Box(parent, "TimerPill", new Vector2(-789f, 480f), new Vector2(268f, 58f), Color.white, Orange);
+            return MakeText(pill.transform, "TimerText", "남은 시간 00:00", 28f, Vector2.zero, new Vector2(260f, 50f), Orange, TextAlignmentOptions.Center, true);
+        }
+
+        var size = new Vector2(210f, 210f * art.rect.height / art.rect.width);
+        Image image = Box(parent, "TimerPill", position, size, Color.white);
+        image.sprite = art;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        // 그림 왼쪽은 시계, 오른쪽 빈 칸(폭의 약 40~94%)에 시간을 쓴다
+        float left = size.x * 0.40f, right = size.x * 0.94f;
+        return MakeText(image.transform, "TimerText", "00:00", 34f, new Vector2((left + right) / 2f - size.x / 2f, 0f),
+            new Vector2(right - left, size.y * 0.7f), Cream, TextAlignmentOptions.Center, true);
+    }
+
+    /// <summary>
+    /// 10칸 게이지 (뒤판 + 채움 + 칸 테두리). 채움 Image(Filled, 왼쪽부터)를 돌려준다. 그림이 없으면 null.
+    /// 테두리 그림(gauge_frame.png, 530×90) 안쪽 칸 영역은 x 33~497, y 26~57 (위에서부터) 기준.
+    /// </summary>
+    public static Image MakeSegmentGauge(Transform parent, string name, Vector2 position, float width)
+    {
+        Sprite frame = LoadSprite(SpriteFolder + "minigame/gauge_frame.png");
+        Sprite back = LoadSprite(SpriteFolder + "minigame/gauge_back.png");
+        Sprite fill = LoadSprite(SpriteFolder + "minigame/gauge_fill.png");
+        if (frame == null || fill == null) return null;
+
+        float s = width / frame.rect.width;
+        var size = new Vector2(width, frame.rect.height * s);
+        var root = new GameObject(name, typeof(RectTransform));
+        root.transform.SetParent(parent, false);
+        var rootRect = (RectTransform)root.transform;
+        rootRect.sizeDelta = size;
+        rootRect.anchoredPosition = position;
+
+        var innerSize = new Vector2((497f - 33f + 3f) * s, (57f - 26f + 3f) * s); // 테두리 밑으로 살짝 들어가게 +3
+        var innerCenter = new Vector2((33f + 497f) / 2f * s - size.x / 2f, size.y / 2f - (26f + 57f) / 2f * s);
+
+        Image backImage = Box(root.transform, "Back", innerCenter, innerSize, back != null ? Color.white : new Color(0.27f, 0.02f, 0.1f));
+        backImage.sprite = back;
+        Image fillImage = Box(root.transform, "Fill", innerCenter, innerSize, Color.white);
+        fillImage.sprite = fill;
+        fillImage.type = Image.Type.Filled;
+        fillImage.fillMethod = Image.FillMethod.Horizontal;
+        fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+        fillImage.fillAmount = 0f;
+        Image frameImage = Box(root.transform, "Frame", Vector2.zero, size, Color.white);
+        frameImage.sprite = frame;
+        foreach (Image image in new[] { backImage, fillImage, frameImage }) image.raycastTarget = false;
+        return fillImage;
+    }
+
+    /// <summary>9칸 자르기 그림 상자 (sprite가 없으면 단색 상자)</summary>
+    public static Image SlicedBox(Transform parent, string name, Vector2 position, Vector2 size, Sprite sprite, Color fallback)
+    {
+        Image image = Box(parent, name, position, size, sprite != null ? Color.white : fallback);
+        image.sprite = sprite;
+        if (sprite != null) image.type = Image.Type.Sliced;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    /// <summary>그림 상자 (원래 비율·크기 그대로, size를 주면 그 크기)</summary>
+    public static Image SpriteBox(Transform parent, string name, Vector2 position, Sprite sprite, Vector2? size = null)
+    {
+        Vector2 s = size ?? (sprite != null ? sprite.rect.size : new Vector2(100f, 100f));
+        Image image = Box(parent, name, position, s, sprite != null ? Color.white : Placeholder);
+        image.sprite = sprite;
+        image.raycastTarget = false;
+        return image;
     }
 
     /// <summary>그림 버튼. 누르면 pressed 그림으로 바뀐다. 그림이 없으면 단색 버튼</summary>

@@ -6,7 +6,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 03-1 미니게임 - 자르기·다지기 (피그마 v2 기준)
-/// - 도마 위 재료에 점선(잘라야 할 위치)이 있고, 마우스를 누른 채 위아래로 끌어 점선을 따라 자른다.
+/// - 도마 위 재료에 가로 점선(잘라야 할 위치)이 있고, 마우스를 누른 채 왼쪽↔오른쪽으로 끌어 점선을 따라 자른다.
+///   (재료 그림이 세로로 서 있어서 시안대로 가로로 자른다. 마우스 자리에는 칼 그림이 따라다닌다)
 /// - 점선 가까이 + 너무 기울지 않게 자르면 성공 → 관객 박수, 빗나가면 실수 → 관객 야유
 /// - 모든 점선을 자르면 성공, 실수가 3번 쌓이거나 시간이 다 되면 실패
 /// - 새우는 요리에 따라 머리만(초밥·샐러드) 또는 머리·꼬리(햄버거·스파게티)를 자른다 (RecipeBook의 CutStyle)
@@ -19,7 +20,7 @@ public class CutMinigame : MonoBehaviour, IMinigame
     {
         [Tooltip("점선에서 이만큼(px, 1920×1080 기준) 벗어나도 성공")]
         public float positionTolerance = 28f;
-        [Tooltip("재료를 지나는 동안 좌우로 이만큼(px)까지 기울어도 성공")]
+        [Tooltip("재료를 지나는 동안 위아래로 이만큼(px)까지 기울어도 성공")]
         public float tiltTolerance = 70f;
     }
 
@@ -29,6 +30,8 @@ public class CutMinigame : MonoBehaviour, IMinigame
         public Ingredient ingredient;
         [Tooltip("재료 그림. 비우면 기본 색 타원으로 표시")]
         public Sprite sprite;
+        [Tooltip("그림 안에서 재료가 실제로 그려진 영역 (0~1, 왼쪽 아래 기준). 점선 길이와 위치를 여기에 맞춘다")]
+        public Rect body = new Rect(0f, 0f, 1f, 1f);
     }
 
     [Header("규칙")]
@@ -38,7 +41,7 @@ public class CutMinigame : MonoBehaviour, IMinigame
     [Tooltip("모두 잘랐을 때 추가로")]
     [SerializeField] private int successApplausePoints = 6;
     [SerializeField] private int booPoints = GameSession.DefaultBooPoints;
-    [Tooltip("재료 높이의 이 비율 이상을 위아래로 가로질러야 자르기로 인정 (짧은 드래그는 무시)")]
+    [Tooltip("재료 너비의 이 비율 이상을 좌우로 가로질러야 자르기로 인정 (짧은 드래그는 무시)")]
     [SerializeField, Range(0.3f, 1f)] private float requiredCoverRatio = 0.7f;
 
     [Header("난이도별")]
@@ -51,8 +54,15 @@ public class CutMinigame : MonoBehaviour, IMinigame
     [SerializeField] private RectTransform ingredientRect;
     [SerializeField] private Image ingredientImage;
     [SerializeField] private IngredientLook[] ingredientLooks;
-    [Tooltip("점선 하나의 견본 (꺼 둔 상태). 재료마다 개수만큼 복사된다")]
+    [Tooltip("점선의 짧은 선 하나 견본 (꺼 둔 상태). 재료 너비에 맞춰 이어 붙여 가로 점선을 만든다")]
     [SerializeField] private RectTransform guideTemplate;
+    [SerializeField] private float dashGap = 14f;
+    [Tooltip("마우스를 따라다니는 칼 그림 (피벗 = 칼끝). 비우면 마우스 커서 그대로")]
+    [SerializeField] private RectTransform knife;
+    [Tooltip("자를 때 그 자리에 떠오르는 점수 글자 견본 (꺼 둔 상태)")]
+    [SerializeField] private TMP_Text scorePopTemplate;
+    [SerializeField] private Color scoreGainColor = new Color(1f, 0.82f, 0.2f);
+    [SerializeField] private Color scoreLossColor = new Color(0.9f, 0.25f, 0.2f);
     [SerializeField] private RectTransform trail;
     [SerializeField] private Image trailImage;
     [SerializeField] private float trailThickness = 8f;
@@ -61,6 +71,8 @@ public class CutMinigame : MonoBehaviour, IMinigame
     [SerializeField] private TMP_Text progressText;
     [SerializeField] private TMP_Text mistakeText;
     [SerializeField] private TMP_Text timerText;
+    [Tooltip("남은 시간 글자 형식 ({0} = 분, {1} = 초). 시계 그림이 있는 타이머 칸이면 \"{0:00}:{1:00}\"")]
+    [SerializeField] private string timerFormat = "남은 시간 {0:00}:{1:00}";
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private ResultBanner resultBanner = new ResultBanner();
     [SerializeField] private AudiencePopup audiencePopup;
@@ -92,13 +104,15 @@ public class CutMinigame : MonoBehaviour, IMinigame
     private Ingredient ingredient;
     private CutStyle cutStyle;
     private DifficultyTuning tuning;
-    private readonly List<float> guideXs = new List<float>();
+    private readonly List<float> guideYs = new List<float>();
     private readonly List<bool> guideCut = new List<bool>();
     private readonly List<RectTransform> guideViews = new List<RectTransform>();
     private Camera canvasCamera;
     private int cutsDone;
     private int mistakes;
     private bool dragging;
+    private Vector2 bodyCenter;
+    private Vector2 bodySize;
     private Vector2 dragStart;
     private bool playing;
     private bool finished;
@@ -135,6 +149,8 @@ public class CutMinigame : MonoBehaviour, IMinigame
 
         ApplyLook();
         BuildGuides();
+        if (knife != null) knife.SetAsLastSibling();
+        if (scorePopTemplate != null) scorePopTemplate.gameObject.SetActive(false);
         if (trail != null)
         {
             trail.SetAsLastSibling();
@@ -164,7 +180,11 @@ public class CutMinigame : MonoBehaviour, IMinigame
         {
             if (tickGlobalTimer) GameSession.TickTimer(Time.deltaTime);
             if (autoPlay || DemoMode.AutoPlay) StepAuto(Time.deltaTime);
-            else StepMouse();
+            else
+            {
+                StepMouse();
+                FollowMouseWithKnife();
+            }
             if (tickGlobalTimer && GameSession.IsTimeUp && !finished) StartCoroutine(Finish(false, "시간 초과!"));
         }
         RefreshUI();
@@ -192,6 +212,18 @@ public class CutMinigame : MonoBehaviour, IMinigame
         }
     }
 
+    /// <summary>칼 그림이 마우스를 따라다닌다 (도마 위에서는 시스템 커서를 숨김)</summary>
+    private void FollowMouseWithKnife()
+    {
+        if (knife == null) return;
+        bool over = ScreenToBoard(Input.mousePosition, out Vector2 local) && board.rect.Contains(local);
+        knife.gameObject.SetActive(over);
+        Cursor.visible = !over;
+        if (over) knife.anchoredPosition = local;
+    }
+
+    private void OnDisable() => Cursor.visible = true;
+
     /// <summary>자동 플레이: 다음 점선을 살짝 흔들리게 자르고, 정해진 시도에서는 일부러 빗나간다</summary>
     private void StepAuto(float dt)
     {
@@ -205,11 +237,16 @@ public class CutMinigame : MonoBehaviour, IMinigame
         float offset = autoAttempts == autoPlayMissAttempt
             ? tuning.positionTolerance * 2.5f
             : Random.Range(-0.4f, 0.4f) * tuning.positionTolerance;
-        float x = guideXs[target] + offset;
-        float h = ingredientRect.rect.height;
-        float cy = ingredientRect.anchoredPosition.y;
+        float y = guideYs[target] + offset;
         autoAttempts++;
-        Judge(new Vector2(x - 8f, cy + h / 2f + 40f), new Vector2(x + 8f, cy - h / 2f - 40f));
+        var from = new Vector2(bodyCenter.x - bodySize.x / 2f - 40f, y + 8f);
+        var to = new Vector2(bodyCenter.x + bodySize.x / 2f + 40f, y - 8f);
+        if (knife != null)
+        {
+            knife.gameObject.SetActive(true);
+            knife.anchoredPosition = to;
+        }
+        Judge(from, to);
     }
 
     private bool ScreenToBoard(Vector2 screen, out Vector2 local) =>
@@ -219,24 +256,25 @@ public class CutMinigame : MonoBehaviour, IMinigame
 
     private void Judge(Vector2 a, Vector2 b)
     {
-        float h = ingredientRect.rect.height;
-        float cy = ingredientRect.anchoredPosition.y;
-        float overlap = Mathf.Min(Mathf.Max(a.y, b.y), cy + h / 2f) - Mathf.Max(Mathf.Min(a.y, b.y), cy - h / 2f);
+        float w = bodySize.x;
+        float cx = bodyCenter.x;
+        float overlap = Mathf.Min(Mathf.Max(a.x, b.x), cx + w / 2f) - Mathf.Max(Mathf.Min(a.x, b.x), cx - w / 2f);
 
         // 재료를 충분히 가로지르지 않은 짧은 드래그는 자르기로 치지 않는다 (감점 없음)
-        if (overlap < requiredCoverRatio * h)
+        if (overlap < requiredCoverRatio * w)
         {
             FlashTrail(a, b, ignoredColor);
-            ShowHint("재료를 위아래로 가로질러 자르세요");
+            ShowHint("재료를 좌우로 가로질러 자르세요");
             return;
         }
 
-        float dy = b.y - a.y;
-        float t = Mathf.Abs(dy) < 0.01f ? 0.5f : Mathf.Clamp01((cy - a.y) / dy);
-        float xMid = Mathf.Lerp(a.x, b.x, t);                        // 재료 가운데 높이에서 칼이 지난 x
-        float tilt = Mathf.Abs(b.x - a.x) / Mathf.Max(1f, Mathf.Abs(dy)) * h; // 재료를 지나는 동안 좌우로 벗어난 정도
+        float dx = b.x - a.x;
+        float t = Mathf.Abs(dx) < 0.01f ? 0.5f : Mathf.Clamp01((cx - a.x) / dx);
+        float yMid = Mathf.Lerp(a.y, b.y, t);                        // 재료 가운데에서 칼이 지난 y
+        float tilt = Mathf.Abs(b.y - a.y) / Mathf.Max(1f, Mathf.Abs(dx)) * w; // 재료를 지나는 동안 위아래로 벗어난 정도
+        var popAt = new Vector2(cx - w / 2f - 70f, yMid);                // 점수 글자는 재료 왼쪽 끝 바깥 (시안의 +2 자리)
 
-        int nearest = NearestGuide(xMid, includeCut: true, out float nearestDistance);
+        int nearest = NearestGuide(yMid, includeCut: true, out float nearestDistance);
         if (nearest >= 0 && guideCut[nearest] && nearestDistance <= tuning.positionTolerance)
         {
             FlashTrail(a, b, ignoredColor);
@@ -244,7 +282,7 @@ public class CutMinigame : MonoBehaviour, IMinigame
             return;
         }
 
-        int target = NearestGuide(xMid, includeCut: false, out float distance);
+        int target = NearestGuide(yMid, includeCut: false, out float distance);
         bool success = target >= 0 && distance <= tuning.positionTolerance && tilt <= tuning.tiltTolerance;
 
         if (success)
@@ -254,7 +292,8 @@ public class CutMinigame : MonoBehaviour, IMinigame
             PaintGuide(guideViews[target], cutColor);
             FlashTrail(a, b, cutColor);
             Applause(cutApplausePoints, "깔끔해요! 관객 박수");
-            if (cutsDone >= guideXs.Count) StartCoroutine(Finish(true, "성공!"));
+            PopScore($"+{cutApplausePoints}", popAt, scoreGainColor);
+            if (cutsDone >= guideYs.Count) StartCoroutine(Finish(true, "성공!"));
         }
         else
         {
@@ -262,18 +301,19 @@ public class CutMinigame : MonoBehaviour, IMinigame
             FlashTrail(a, b, missColor);
             ShowHint(tilt > tuning.tiltTolerance ? "너무 비스듬해요" : "점선에 맞춰 자르세요");
             Boo(booPoints, "삐끗! 관객 야유");
+            PopScore($"-{booPoints}", popAt, scoreLossColor);
             if (mistakes >= maxMistakes) StartCoroutine(Finish(false, $"실패… {maxMistakes}번 잘못 잘랐어요"));
         }
     }
 
-    private int NearestGuide(float x, bool includeCut, out float distance)
+    private int NearestGuide(float y, bool includeCut, out float distance)
     {
         int best = -1;
         distance = float.MaxValue;
-        for (int i = 0; i < guideXs.Count; i++)
+        for (int i = 0; i < guideYs.Count; i++)
         {
             if (!includeCut && guideCut[i]) continue;
-            float d = Mathf.Abs(x - guideXs[i]);
+            float d = Mathf.Abs(y - guideYs[i]);
             if (d < distance)
             {
                 distance = d;
@@ -289,6 +329,7 @@ public class CutMinigame : MonoBehaviour, IMinigame
         finished = true;
         playing = false;
         dragging = false;
+        Cursor.visible = true;
 
         if (success) Applause(successApplausePoints, "완벽해요! 관객 박수");
         GameSession.RecordMinigame(ingredient, MinigameType.Cut, success);
@@ -324,12 +365,12 @@ public class CutMinigame : MonoBehaviour, IMinigame
         return CutStyle.Default;
     }
 
-    /// <summary>재료 너비 대비 점선 위치(0~1). 새우는 머리(왼쪽)·꼬리(오른쪽) 위치</summary>
+    /// <summary>재료 높이 대비 점선 위치(0~1, 위에서부터). 새우는 머리(위)·꼬리(아래) 이음매</summary>
     private static float[] CutPositions(Ingredient ingredient, CutStyle style)
     {
         if (ingredient == Ingredient.Shrimp)
         {
-            return style == CutStyle.HeadAndTail ? new[] { 0.2f, 0.82f } : new[] { 0.22f };
+            return style == CutStyle.HeadAndTail ? new[] { 0.36f, 0.79f } : new[] { 0.36f };
         }
 
         int count = ingredient switch
@@ -345,22 +386,34 @@ public class CutMinigame : MonoBehaviour, IMinigame
 
     private void BuildGuides()
     {
-        guideXs.Clear();
+        guideYs.Clear();
         guideCut.Clear();
         guideViews.Clear();
         if (guideTemplate == null || ingredientRect == null) return;
 
-        float width = ingredientRect.rect.width;
+        float lineWidth = bodySize.x + 40f; // 재료보다 양옆으로 조금 길게
+        float dash = guideTemplate.sizeDelta.x;
+        int dashCount = Mathf.Max(2, Mathf.FloorToInt((lineWidth + dashGap) / (dash + dashGap)));
+        float used = dashCount * dash + (dashCount - 1) * dashGap;
+        float top = bodyCenter.y + bodySize.y / 2f;
         foreach (float p in CutPositions(ingredient, cutStyle))
         {
-            float x = ingredientRect.anchoredPosition.x + (p - 0.5f) * width;
-            RectTransform view = Instantiate(guideTemplate, guideTemplate.parent);
-            view.name = $"Guide {guideViews.Count + 1}";
-            view.anchoredPosition = new Vector2(x, ingredientRect.anchoredPosition.y);
-            view.gameObject.SetActive(true);
+            float y = top - p * bodySize.y;
+            var line = new GameObject($"Guide {guideViews.Count + 1}", typeof(RectTransform));
+            var view = (RectTransform)line.transform;
+            view.SetParent(guideTemplate.parent, false);
+            view.sizeDelta = new Vector2(used, guideTemplate.sizeDelta.y);
+            view.anchoredPosition = new Vector2(bodyCenter.x, y);
+            for (int i = 0; i < dashCount; i++)
+            {
+                RectTransform d = Instantiate(guideTemplate, view);
+                d.name = $"Dash {i + 1}";
+                d.anchoredPosition = new Vector2(-used / 2f + dash / 2f + i * (dash + dashGap), 0f);
+                d.gameObject.SetActive(true);
+            }
             PaintGuide(view, guideColor);
 
-            guideXs.Add(x);
+            guideYs.Add(y);
             guideCut.Add(false);
             guideViews.Add(view);
         }
@@ -373,21 +426,35 @@ public class CutMinigame : MonoBehaviour, IMinigame
 
     private void ApplyLook()
     {
-        if (ingredientImage == null) return;
-        if (ingredientLooks != null)
+        Rect body = new Rect(0f, 0f, 1f, 1f);
+        if (ingredientImage != null)
         {
-            foreach (IngredientLook look in ingredientLooks)
+            IngredientLook found = null;
+            if (ingredientLooks != null)
             {
-                if (look != null && look.ingredient == ingredient && look.sprite != null)
+                foreach (IngredientLook look in ingredientLooks)
                 {
-                    ingredientImage.sprite = look.sprite;
-                    ingredientImage.color = Color.white;
-                    ingredientImage.preserveAspect = true;
-                    return;
+                    if (look != null && look.ingredient == ingredient && look.sprite != null) found = look;
                 }
             }
+            if (found != null)
+            {
+                ingredientImage.sprite = found.sprite;
+                ingredientImage.color = Color.white;
+                ingredientImage.preserveAspect = true;
+                body = found.body;
+            }
+            else
+            {
+                ingredientImage.color = PlaceholderColor(ingredient);
+            }
         }
-        ingredientImage.color = PlaceholderColor(ingredient);
+
+        // 재료가 실제로 그려진 영역 (도마 좌표). 점선·판정 기준
+        Vector2 size = ingredientRect != null ? ingredientRect.rect.size : new Vector2(540f, 300f);
+        Vector2 center = ingredientRect != null ? ingredientRect.anchoredPosition : Vector2.zero;
+        bodySize = new Vector2(body.width * size.x, body.height * size.y);
+        bodyCenter = center + new Vector2((body.center.x - 0.5f) * size.x, (body.center.y - 0.5f) * size.y);
     }
 
     private static Color PlaceholderColor(Ingredient ingredient) => ingredient switch
@@ -443,6 +510,36 @@ public class CutMinigame : MonoBehaviour, IMinigame
         trailRoutine = null;
     }
 
+    /// <summary>자른 자리에 점수 글자가 떠올랐다 사라진다 (시안의 +2)</summary>
+    private void PopScore(string text, Vector2 at, Color color)
+    {
+        if (scorePopTemplate == null) return;
+        TMP_Text pop = Instantiate(scorePopTemplate, scorePopTemplate.transform.parent);
+        pop.text = text;
+        pop.color = color;
+        pop.gameObject.SetActive(true);
+        pop.rectTransform.anchoredPosition = at;
+        pop.transform.SetAsLastSibling();
+        StartCoroutine(FloatAndFade(pop, at));
+    }
+
+    private static IEnumerator FloatAndFade(TMP_Text pop, Vector2 from)
+    {
+        const float duration = 0.8f;
+        float t = 0f;
+        Color c = pop.color;
+        while (t < duration && pop != null)
+        {
+            t += Time.deltaTime;
+            float k = t / duration;
+            pop.rectTransform.anchoredPosition = from + new Vector2(0f, 70f * k);
+            pop.transform.localScale = Vector3.one * (k < 0.2f ? Mathf.Lerp(0.6f, 1.15f, k / 0.2f) : 1f);
+            pop.color = new Color(c.r, c.g, c.b, k < 0.6f ? 1f : Mathf.Lerp(1f, 0f, (k - 0.6f) / 0.4f));
+            yield return null;
+        }
+        if (pop != null) Destroy(pop.gameObject);
+    }
+
     private void ShowHint(string message)
     {
         if (resultText == null) return;
@@ -460,10 +557,10 @@ public class CutMinigame : MonoBehaviour, IMinigame
 
     private void RefreshUI()
     {
-        SetText(progressText, $"자른 조각 {cutsDone} / {guideXs.Count}");
+        SetText(progressText, $"자른 조각 {cutsDone} / {guideYs.Count}");
         SetText(mistakeText, $"실수 {mistakes} / {maxMistakes} · {maxMistakes}번 잘못 자르면 실패");
         int remaining = Mathf.CeilToInt(GameSession.RemainingTimeSeconds);
-        SetText(timerText, $"남은 시간 {remaining / 60:00}:{remaining % 60:00}");
+        SetText(timerText, string.Format(timerFormat, remaining / 60, remaining % 60));
     }
 
     private static void SetText(TMP_Text text, string value)
