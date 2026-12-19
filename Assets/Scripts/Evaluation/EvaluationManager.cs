@@ -28,6 +28,8 @@ public class EvaluationManager : MonoBehaviour
     public class DishSprite
     {
         public Dish dish;
+        [Tooltip("비우면 요리 종류 전체에 사용. 예: 새우초밥")]
+        public string recipeName;
         public Sprite sprite;
     }
 
@@ -215,18 +217,23 @@ public class EvaluationManager : MonoBehaviour
     {
         if (dishImage != null && dishSprites != null)
         {
+            DishSprite match = null;
             foreach (DishSprite entry in dishSprites)
             {
-                if (entry != null && entry.dish == r.MadeDish && entry.sprite != null)
-                {
-                    dishImage.sprite = entry.sprite;
-                    dishImage.color = Color.white;
-                }
+                if (entry == null || entry.sprite == null || entry.dish != r.MadeDish) continue;
+                bool exactName = r.MadeRecipe != null && entry.recipeName == r.MadeRecipe.Name;
+                if (exactName || (match == null && string.IsNullOrEmpty(entry.recipeName))) match = entry;
+            }
+            if (match != null)
+            {
+                dishImage.sprite = match.sprite;
+                dishImage.color = Color.white;
             }
         }
 
         string stars = new string('★', r.DishQuality) + new string('☆', 3 - r.DishQuality);
-        string line = $"{r.MadeDish.ToKorean()} · 퀄리티 {stars}";
+        string dishName = r.MadeRecipe?.Name ?? r.MadeDish.ToKorean();
+        string line = $"{dishName} · 퀄리티 {stars}";
         if (r.MadeDish != r.TargetDish) line += $"\n(주제: {r.TargetDish.ToKorean()})";
         if (r.ExactRecipe) line += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";
         SetText(dishText, line);
@@ -344,13 +351,13 @@ public class EvaluationManager : MonoBehaviour
         GameSession.StartNewRound(Difficulty.Normal);
         GameSession.TargetDish = Dish.Sushi;
         GameSession.RevealedIngredients.AddRange(new[] { Ingredient.Rice, Ingredient.Fish });
-        GameSession.HiddenIngredients.Add(Ingredient.Egg);
-        foreach (Ingredient ingredient in new[] { Ingredient.Rice, Ingredient.Fish, Ingredient.Egg, Ingredient.Tomato })
+        GameSession.HiddenIngredients.Add(Ingredient.Shrimp);
+        foreach (Ingredient ingredient in new[] { Ingredient.Rice, Ingredient.Shrimp })
         {
             GameSession.TrySelectIngredient(ingredient);
         }
 
-        bool[] outcomes = { true, true, true, false };
+        bool[] outcomes = { true, false };
         List<RecipeBook.Step> queue = GameSession.GetCookingQueue();
         for (int i = 0; i < queue.Count; i++)
         {

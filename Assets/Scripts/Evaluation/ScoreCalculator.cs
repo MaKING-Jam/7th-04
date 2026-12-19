@@ -65,6 +65,8 @@ public class ScoreBreakdown
 {
     public Dish TargetDish;
     public Dish MadeDish;
+    /// <summary>완성된 세부 레시피 (예: 새우초밥). 어떤 레시피와도 안 맞으면 null</summary>
+    public RecipeBook.Recipe MadeRecipe;
     public readonly List<Ingredient> UsedHiddenIngredients = new List<Ingredient>();
 
     /// <summary>레시피북과 정확히 일치</summary>
@@ -99,8 +101,9 @@ public static class ScoreCalculator
         var b = new ScoreBreakdown
         {
             TargetDish = GameSession.TargetDish,
-            MadeDish = RecipeBook.FindBestMatch(GameSession.SelectedIngredients, GameSession.TargetDish)
+            MadeRecipe = RecipeBook.FindBestRecipe(GameSession.SelectedIngredients, GameSession.TargetDish)
         };
+        b.MadeDish = b.MadeRecipe?.Dish ?? Dish.None;
 
         // 1) 레시피 점수: 재료 적합도 + 요리 일치 + 미니게임 결과
         int recipe = 0;
