@@ -1,9 +1,10 @@
 using System.Collections;
+using System.Linq;
 using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// 시연 영상용 프레임 녹화기. [Tools > 요리왕 > 삶기 미니게임 데모 녹화] 메뉴가 켠다.
+/// 시연 영상용 프레임 녹화기. [Tools > 요리왕 > ○○ 미니게임 데모 녹화] 메뉴가 켠다.
 /// 게임 시간을 30fps로 고정(Time.captureFramerate)하고 매 프레임 게임 화면을 jpg로 저장한다.
 /// 에디터가 느려도 영상 속 시간은 정확하다. 저장된 프레임은 ffmpeg로 mp4로 묶는다.
 /// </summary>
@@ -32,7 +33,7 @@ public class DemoRecorder : MonoBehaviour
         PlayerPrefs.DeleteKey(RequestKey);
         PlayerPrefs.Save();
 
-        BoilMinigame.ForceAutoPlay = true;
+        DemoMode.AutoPlay = true;
         var recorder = new GameObject("DemoRecorder").AddComponent<DemoRecorder>();
         recorder.folder = requested;
     }
@@ -42,7 +43,7 @@ public class DemoRecorder : MonoBehaviour
         Directory.CreateDirectory(folder);
         Time.captureFramerate = framesPerSecond;
         var endOfFrame = new WaitForEndOfFrame();
-        BoilMinigame minigame = FindObjectOfType<BoilMinigame>();
+        IMinigame minigame = FindObjectsOfType<MonoBehaviour>().OfType<IMinigame>().FirstOrDefault();
 
         int frame = 0;
         float finishedAt = -1f;
@@ -60,7 +61,7 @@ public class DemoRecorder : MonoBehaviour
         }
 
         Time.captureFramerate = 0;
-        BoilMinigame.ForceAutoPlay = false;
+        DemoMode.AutoPlay = false;
         Debug.Log($"[데모 녹화] {frame}프레임 저장 완료: {folder}");
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
