@@ -22,8 +22,8 @@ public readonly struct MinigameResult
 ///
 /// 누가 무엇을 부르나
 /// - 시작 화면: StartNewRound(난이도)
-/// - 대기 화면: SetupTheme() → 주제·레시피북 공개 재료 결정
-///             TrySelectIngredient() / DeselectIngredient() (2~4개), CanStartCooking
+/// - 대기 화면: SetupTheme() → 주제(요리 종류)·레시피북 공개 재료 결정, RecipeBook.GetRecipes()로 세부 레시피 표시
+///             TrySelectIngredient() / DeselectIngredient() (2~4개, 소스는 개수에서 제외), CanStartCooking
 /// - 미니게임: GetCookingQueue()로 할 미니게임 순서를 받고, 끝나면 ReportMinigame(...)
 /// - 전체 타이머: TotalTimeSeconds, RemainingTimeSeconds
 /// - 평가 화면: 위 값으로 점수 계산
@@ -61,6 +61,17 @@ public static class GameSession
     public static float TotalTimeSeconds { get; set; } = 180f;
     public static float RemainingTimeSeconds { get; set; }
 
+    /// <summary>지금 진행 중인 미니게임의 재료 (요리 화면에서 미니게임 씬으로 넘어가기 전에 설정)</summary>
+    public static Ingredient? CurrentIngredient { get; set; }
+
+    public static bool IsTimeUp => RemainingTimeSeconds <= 0f;
+
+    /// <summary>전체 타이머를 흘린다. 요리 화면·미니게임 중 한 곳에서만 매 프레임 호출할 것</summary>
+    public static void TickTimer(float deltaSeconds)
+    {
+        RemainingTimeSeconds = Mathf.Max(0f, RemainingTimeSeconds - deltaSeconds);
+    }
+
     /// <summary>대기 화면을 거쳐 재료가 정해졌는지</summary>
     public static bool HasData => TargetDish != Dish.None || SelectedIngredients.Count > 0;
 
@@ -76,7 +87,8 @@ public static class GameSession
         PerformanceScore = 0;
         ApplauseCount = 0;
         BooCount = 0;
-        RemainingTimeSeconds = 0f;
+        RemainingTimeSeconds = TotalTimeSeconds;
+        CurrentIngredient = null;
     }
 
     /// <summary>관객 박수: 퍼포먼스 점수 +points</summary>
@@ -134,38 +146,50 @@ public static class GameSession
         int reveal = RecipeBook.RevealCount(Difficulty, recipe.Count);
         for (int i = 0; i < reveal; i++) RevealedIngredients.Add(recipe[i]);
 
-        // 히든 재료: 가능하면 공개되지 않은 재료 중에서
-        if (recipe.Count > 0)
+        // 히든 재료: 가능하면 공개되지 않은 재료 중에서 (소스처럼 넣기만 하는 재료는 제외)
+        var candidates = new List<Ingredient>();
+        for (int i = reveal; i < recipe.Count; i++)
         {
-            int hiddenIndex = reveal < recipe.Count ? rng.Next(reveal, recipe.Count) : rng.Next(recipe.Count);
-            HiddenIngredients.Add(recipe[hiddenIndex]);
+            if (!RecipeBook.IsFree(recipe[i])) candidates.Add(recipe[i]);
         }
+        if (candidates.Count == 0) candidates = recipe.FindAll(i => !RecipeBook.IsFree(i));
+        if (candidates.Count > 0) HiddenIngredients.Add(candidates[rng.Next(candidates.Count)]);
     }
 
     /// <summary>레시피북에서 이 재료를 보여 줘도 되는지 (안 되면 ? 칸)</summary>
     public static bool IsRevealed(Ingredient ingredient) => RevealedIngredients.Contains(ingredient);
 
+    /// <summary>선택 개수에 세는 재료 수 (소스처럼 넣기만 하는 재료는 제외)</summary>
+    public static int CountedSelection => SelectedIngredients.FindAll(i => !RecipeBook.IsFree(i)).Count;
+
     public static bool CanStartCooking =>
-        SelectedIngredients.Count >= MinSelectedIngredients && SelectedIngredients.Count <= MaxSelectedIngredients;
+        CountedSelection >= MinSelectedIngredients && CountedSelection <= MaxSelectedIngredients;
 
     /// <summary>재료 선택. 이미 골랐거나 4개가 찼으면 false</summary>
     public static bool TrySelectIngredient(Ingredient ingredient)
     {
         if (SelectedIngredients.Contains(ingredient)) return false;
-        if (SelectedIngredients.Count >= MaxSelectedIngredients) return false;
+        if (!RecipeBook.IsFree(ingredient) && CountedSelection >= MaxSelectedIngredients) return false;
         SelectedIngredients.Add(ingredient);
         return true;
     }
 
     public static bool DeselectIngredient(Ingredient ingredient) => SelectedIngredients.Remove(ingredient);
 
-    /// <summary>고른 재료마다 어떤 미니게임을 할지 (고른 순서대로)</summary>
+    /// <summary>
+    /// 고른 재료로 해야 할 미니게임 순서 (고른 순서대로, 소스처럼 넣기만 하는 재료는 맨 뒤).
+    /// 새우처럼 한 재료에 미니게임이 2개(자르기 → 튀기기)일 수 있고, Step.Cut에 자르는 방법이 들어 있다.
+    /// </summary>
     public static List<RecipeBook.Step> GetCookingQueue()
     {
         var queue = new List<RecipeBook.Step>();
-        foreach (Ingredient ingredient in SelectedIngredients)
+        foreach (bool free in new[] { false, true })
         {
-            queue.Add(new RecipeBook.Step(ingredient, RecipeBook.GetMinigame(TargetDish, ingredient)));
+            foreach (Ingredient ingredient in SelectedIngredients)
+            {
+                if (RecipeBook.IsFree(ingredient) != free) continue;
+                queue.AddRange(RecipeBook.GetSteps(TargetDish, ingredient));
+            }
         }
         return queue;
     }

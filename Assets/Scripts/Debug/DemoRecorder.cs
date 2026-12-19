@@ -1,0 +1,69 @@
+using System.Collections;
+using System.IO;
+using UnityEngine;
+
+/// <summary>
+/// 시연 영상용 프레임 녹화기. [Tools > 요리왕 > 삶기 미니게임 데모 녹화] 메뉴가 켠다.
+/// 게임 시간을 30fps로 고정(Time.captureFramerate)하고 매 프레임 게임 화면을 jpg로 저장한다.
+/// 에디터가 느려도 영상 속 시간은 정확하다. 저장된 프레임은 ffmpeg로 mp4로 묶는다.
+/// </summary>
+public class DemoRecorder : MonoBehaviour
+{
+    private const string RequestKey = "CookingKing.DemoRecordFolder";
+
+    [SerializeField] private int framesPerSecond = 30;
+    [SerializeField] private float maxSeconds = 45f;
+    [SerializeField] private float secondsAfterFinish = 2f;
+
+    private string folder;
+
+    /// <summary>다음 재생 때 녹화하도록 예약 (에디터 메뉴에서 호출)</summary>
+    public static void Request(string outputFolder)
+    {
+        PlayerPrefs.SetString(RequestKey, outputFolder);
+        PlayerPrefs.Save();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void StartIfRequested()
+    {
+        string requested = PlayerPrefs.GetString(RequestKey, "");
+        if (string.IsNullOrEmpty(requested)) return;
+        PlayerPrefs.DeleteKey(RequestKey);
+        PlayerPrefs.Save();
+
+        BoilMinigame.ForceAutoPlay = true;
+        var recorder = new GameObject("DemoRecorder").AddComponent<DemoRecorder>();
+        recorder.folder = requested;
+    }
+
+    private IEnumerator Start()
+    {
+        Directory.CreateDirectory(folder);
+        Time.captureFramerate = framesPerSecond;
+        var endOfFrame = new WaitForEndOfFrame();
+        BoilMinigame minigame = FindObjectOfType<BoilMinigame>();
+
+        int frame = 0;
+        float finishedAt = -1f;
+        while (true)
+        {
+            yield return endOfFrame;
+            Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(folder, $"frame_{frame:00000}.jpg"), shot.EncodeToJPG(92));
+            Destroy(shot);
+            frame++;
+
+            float t = frame / (float)framesPerSecond;
+            if (minigame != null && minigame.IsFinished && finishedAt < 0f) finishedAt = t;
+            if (t >= maxSeconds || (finishedAt >= 0f && t - finishedAt >= secondsAfterFinish)) break;
+        }
+
+        Time.captureFramerate = 0;
+        BoilMinigame.ForceAutoPlay = false;
+        Debug.Log($"[데모 녹화] {frame}프레임 저장 완료: {folder}");
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#endif
+    }
+}

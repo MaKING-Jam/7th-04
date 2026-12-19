@@ -1,25 +1,42 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 평가 화면 진행
-/// 1. 심사 컷씬: 요리가 좋으면 맛있게 먹고, 나쁘면 기침
-/// 2. 점수 항목을 한 줄씩 카운트업 (레시피 → 히든 → 퍼포먼스 → 시간 → 총점)
-/// 3. 라이벌 점수와 비교해 승/패 표시
-/// 4. 최종 점수에 따라 관객 박수 / 야유 (승패와 별개)
-/// 5. 하단에 다시하기 / 나가기 버튼 표시
+/// 04-0 심사 컷씬 + 04 평가 화면 (피그마 v2 기준)
+/// 1. 컷씬: "심사위원 시식 중…" → 레시피 점수에 따라 맛있게 먹기 / 기침하기
+/// 2. 심사 결과: 완성된 요리 + 퀄리티(★), 점수표를 한 줄씩 카운트업
+///    (레시피 → 퍼포먼스 → 히든 재료 → 남은 시간 → 총점)
+/// 3. 최종 점수에 따라 관객 박수 / 야유
+/// 4. 라이벌 비교 "나 OO점 VS 라이벌 OO점 → 승리!/패배"
+/// 5. 다시하기(→ 02 대기 화면) / 나가기(→ 01 시작 화면) 버튼 표시
 /// 진행 중 클릭이나 스페이스를 누르면 연출을 건너뛴다.
 /// </summary>
 public class EvaluationManager : MonoBehaviour
 {
+    [Serializable]
+    public class ScoreRow
+    {
+        public TMP_Text label;
+        public TMP_Text value;
+    }
+
+    [Serializable]
+    public class DishSprite
+    {
+        public Dish dish;
+        [Tooltip("비우면 요리 종류 전체에 사용. 예: 새우초밥")]
+        public string recipeName;
+        public Sprite sprite;
+    }
+
     [Header("점수 배점")]
     [SerializeField] private ScoreSettings scoreSettings = new ScoreSettings();
 
-    [Header("심사 컷씬")]
+    [Header("04-0 심사 컷씬")]
     [SerializeField] private GameObject cutscenePanel;
     [SerializeField] private Image judgeImage;
     [Tooltip("있으면 Eat / Cough 트리거를 보낸다 (없어도 됨)")]
@@ -27,25 +44,34 @@ public class EvaluationManager : MonoBehaviour
     [SerializeField] private Sprite judgeIdleSprite;
     [SerializeField] private Sprite judgeHappySprite;
     [SerializeField] private Sprite judgeCoughSprite;
+    [SerializeField] private TMP_Text cutsceneTitleText;
     [SerializeField] private TMP_Text judgeLineText;
-    [SerializeField] private string tastingLine = "어디 한번 맛을 볼까...";
-    [SerializeField] private string goodLine = "음~ 바로 이 맛이야!";
-    [SerializeField] private string badLine = "콜록콜록! 이게 무슨 맛이야...";
+    [SerializeField] private string tastingTitle = "심사위원 시식 중…";
+    [SerializeField] private string goodLine = "\"음~ 훌륭하군!\"";
+    [SerializeField] private string badLine = "\"콜록콜록…\"";
     [SerializeField] private float tastingSeconds = 1.5f;
     [SerializeField] private float reactionSeconds = 2f;
 
-    [Header("평가 패널")]
+    [Header("04 평가 화면")]
     [SerializeField] private GameObject resultPanel;
+    [SerializeField] private Image resultJudgeImage;
+    [SerializeField] private Image dishImage;
+    [SerializeField] private DishSprite[] dishSprites;
     [SerializeField] private TMP_Text dishText;
-    [SerializeField] private TMP_Text recipeScoreText;
-    [SerializeField] private TMP_Text hiddenBonusText;
-    [SerializeField] private TMP_Text performanceText;
-    [SerializeField] private TMP_Text timeBonusText;
-    [SerializeField] private TMP_Text totalText;
-    [SerializeField] private TMP_Text rivalText;
-    [SerializeField] private TMP_Text resultText;
-    [SerializeField] private float rowInterval = 0.5f;
+    [SerializeField] private ScoreRow recipeRow;
+    [SerializeField] private ScoreRow performanceRow;
+    [SerializeField] private ScoreRow hiddenRow;
+    [SerializeField] private ScoreRow timeRow;
+    [SerializeField] private TMP_Text totalValueText;
+    [SerializeField] private TMP_Text crowdText;
+    [SerializeField] private TMP_Text rivalCompareText;
+    [SerializeField] private float rowInterval = 0.4f;
     [SerializeField] private float countUpSeconds = 0.6f;
+
+    [Header("색")]
+    [SerializeField] private Color highlightColor = new Color(0.95f, 0.48f, 0.17f);
+    [SerializeField] private Color positiveColor = new Color(0.18f, 0.6f, 0.33f);
+    [SerializeField] private Color negativeColor = new Color(0.85f, 0.25f, 0.2f);
 
     [Header("관객 반응")]
     [SerializeField] private AudioSource audioSource;
@@ -59,8 +85,8 @@ public class EvaluationManager : MonoBehaviour
     [Header("버튼")]
     [SerializeField] private Button retryButton;
     [SerializeField] private Button exitButton;
-    [Tooltip("다시하기로 갈 씬 이름. 비우면 Build Settings의 0번 씬(시작 화면)")]
-    [SerializeField] private string retrySceneName = "";
+    [SerializeField] private string retrySceneName = GameScenes.Waiting;
+    [SerializeField] private string exitSceneName = GameScenes.Start;
 
     [Header("테스트")]
     [Tooltip("이 씬만 단독 실행했을 때 샘플 데이터로 채운다")]
@@ -107,21 +133,25 @@ public class EvaluationManager : MonoBehaviour
         if (retryButton != null) retryButton.gameObject.SetActive(false);
         if (exitButton != null) exitButton.gameObject.SetActive(false);
 
-        foreach (TMP_Text text in new[] { dishText, recipeScoreText, hiddenBonusText, performanceText, timeBonusText, totalText, rivalText, resultText })
+        foreach (ScoreRow row in new[] { recipeRow, performanceRow, hiddenRow, timeRow })
         {
-            if (text != null) text.text = "";
+            if (row?.value != null) row.value.text = "";
         }
-        if (judgeImage != null && judgeIdleSprite != null) judgeImage.sprite = judgeIdleSprite;
+        SetText(totalValueText, "");
+        SetText(crowdText, "");
+        SetText(rivalCompareText, "");
+        SetText(cutsceneTitleText, tastingTitle);
+        SetText(judgeLineText, "");
+        SetSprite(judgeImage, judgeIdleSprite);
+        SetSprite(resultJudgeImage, judgeIdleSprite);
     }
 
     private IEnumerator PlaySequence()
     {
         ScoreBreakdown r = Result;
 
-        // 1. 심사 컷씬
-        SetText(judgeLineText, tastingLine);
+        // 1. 04-0 심사 컷씬
         yield return Wait(tastingSeconds);
-
         if (r.DishIsGood)
         {
             SetJudge(judgeHappySprite, "Eat", eatClip);
@@ -135,49 +165,46 @@ public class EvaluationManager : MonoBehaviour
         }
         yield return Wait(reactionSeconds);
 
-        // 2. 점수 항목
+        // 2. 04 평가 화면
         SetActive(cutscenePanel, false);
         SetActive(resultPanel, true);
-
-        SetText(dishText, DishLine(r));
-        yield return Wait(rowInterval);
-
-        string recipeLabel = r.ExactRecipe ? "레시피 점수 (레시피 완벽 일치!)" : "레시피 점수";
-        yield return CountUp(recipeScoreText, recipeLabel, r.RecipeScore, false);
+        SetSprite(resultJudgeImage, r.DishIsGood ? judgeHappySprite : judgeCoughSprite);
+        ShowDish(r);
         yield return Wait(rowInterval);
 
         string hiddenLabel = r.UsedHiddenIngredients.Count > 0
             ? $"히든 재료 보너스 ({string.Join(", ", r.UsedHiddenIngredients.ConvertAll(i => i.ToKorean()))})"
             : "히든 재료 보너스";
-        yield return CountUp(hiddenBonusText, hiddenLabel, r.HiddenBonus, true);
+        if (hiddenRow?.label != null) hiddenRow.label.text = hiddenLabel;
+
+        yield return CountUp(recipeRow?.value, r.RecipeScore, true, "");
+        yield return Wait(rowInterval);
+        yield return CountUp(performanceRow?.value, r.PerformanceScore, true, "");
+        yield return Wait(rowInterval);
+        yield return CountUp(hiddenRow?.value, r.HiddenBonus, true, "");
+        yield return Wait(rowInterval);
+        yield return CountUp(timeRow?.value, r.TimeBonus, true, "");
+        yield return Wait(rowInterval);
+        yield return CountUp(totalValueText, r.Total, false, "점");
         yield return Wait(rowInterval);
 
-        yield return CountUp(performanceText, "퍼포먼스 점수", r.PerformanceScore, true);
-        yield return Wait(rowInterval);
-
-        yield return CountUp(timeBonusText, "시간 보너스", r.TimeBonus, true);
-        yield return Wait(rowInterval);
-
-        yield return CountUp(totalText, "총점", r.Total, false);
-        yield return Wait(rowInterval);
-
-        // 3. 라이벌 비교
-        yield return CountUp(rivalText, $"라이벌 점수 (난이도 {GameSession.Difficulty.ToKorean()})", r.RivalScore, false);
-        yield return Wait(rowInterval);
-
-        SetText(resultText, r.Win ? "승리!" : "패배...");
-
-        // 4. 관객 반응 (최종 점수 기준)
+        // 3. 관객 반응 (최종 점수 기준)
         if (r.CrowdCheers)
         {
+            SetText(crowdText, $"<color=#{Hex(positiveColor)}>관객 반응: 환호와 박수 짝짝짝!</color>");
             SetActive(applauseEffect, true);
             PlayClip(applauseClip);
         }
         else
         {
+            SetText(crowdText, $"<color=#{Hex(negativeColor)}>관객 반응: 우우~ 야유가 쏟아진다</color>");
             SetActive(booEffect, true);
             PlayClip(booClip);
         }
+        yield return Wait(rowInterval);
+
+        // 4. 라이벌 비교
+        yield return CountUpRival(r);
         yield return Wait(rowInterval);
 
         // 5. 버튼
@@ -186,16 +213,33 @@ public class EvaluationManager : MonoBehaviour
         if (exitButton != null) exitButton.gameObject.SetActive(true);
     }
 
-    private static string DishLine(ScoreBreakdown r)
+    private void ShowDish(ScoreBreakdown r)
     {
-        if (r.MadeDish == r.TargetDish && r.MadeDish != Dish.None)
+        if (dishImage != null && dishSprites != null)
         {
-            return $"완성한 요리: {r.MadeDish.ToKorean()}";
+            DishSprite match = null;
+            foreach (DishSprite entry in dishSprites)
+            {
+                if (entry == null || entry.sprite == null || entry.dish != r.MadeDish) continue;
+                bool exactName = r.MadeRecipe != null && entry.recipeName == r.MadeRecipe.Name;
+                if (exactName || (match == null && string.IsNullOrEmpty(entry.recipeName))) match = entry;
+            }
+            if (match != null)
+            {
+                dishImage.sprite = match.sprite;
+                dishImage.color = Color.white;
+            }
         }
-        return $"완성한 요리: {r.MadeDish.ToKorean()}  (주제: {r.TargetDish.ToKorean()})";
+
+        string stars = new string('★', r.DishQuality) + new string('☆', 3 - r.DishQuality);
+        string dishName = r.MadeRecipe?.Name ?? r.MadeDish.ToKorean();
+        string line = $"{dishName} · 퀄리티 {stars}";
+        if (r.MadeDish != r.TargetDish) line += $"\n(주제: {r.TargetDish.ToKorean()})";
+        if (r.ExactRecipe) line += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";
+        SetText(dishText, line);
     }
 
-    private IEnumerator CountUp(TMP_Text text, string label, int target, bool showSign)
+    private IEnumerator CountUp(TMP_Text text, int target, bool showSign, string suffix)
     {
         if (text == null) yield break;
 
@@ -204,13 +248,36 @@ public class EvaluationManager : MonoBehaviour
         {
             t += Time.deltaTime;
             int value = Mathf.RoundToInt(Mathf.Lerp(0, target, t / countUpSeconds));
-            text.text = $"{label}   {Format(value, showSign)}";
+            text.text = Format(value, showSign) + suffix;
             yield return null;
         }
-        text.text = $"{label}   {Format(target, showSign)}";
+        text.text = Format(target, showSign) + suffix;
+        if (target < 0) text.color = negativeColor;
+    }
+
+    private IEnumerator CountUpRival(ScoreBreakdown r)
+    {
+        if (rivalCompareText == null) yield break;
+
+        string vs = $"<color=#{Hex(highlightColor)}>VS</color>";
+        float t = 0f;
+        while (t < countUpSeconds && !skipRequested)
+        {
+            t += Time.deltaTime;
+            int value = Mathf.RoundToInt(Mathf.Lerp(0, r.RivalScore, t / countUpSeconds));
+            rivalCompareText.text = $"나 {r.Total}점   {vs}   라이벌 {value}점";
+            yield return null;
+        }
+
+        string verdict = r.Win
+            ? $"<color=#{Hex(positiveColor)}>→ 승리!</color>"
+            : $"<color=#{Hex(negativeColor)}>→ 패배…</color>";
+        rivalCompareText.text = $"나 {r.Total}점   {vs}   라이벌 {r.RivalScore}점   {verdict}";
     }
 
     private static string Format(int value, bool showSign) => showSign && value > 0 ? $"+{value}" : value.ToString();
+
+    private static string Hex(Color color) => ColorUtility.ToHtmlStringRGB(color);
 
     private IEnumerator Wait(float seconds)
     {
@@ -229,7 +296,7 @@ public class EvaluationManager : MonoBehaviour
         while (t < duration)
         {
             t += Time.deltaTime;
-            target.anchoredPosition = origin + Random.insideUnitCircle * strength;
+            target.anchoredPosition = origin + UnityEngine.Random.insideUnitCircle * strength;
             yield return null;
         }
         target.anchoredPosition = origin;
@@ -237,7 +304,7 @@ public class EvaluationManager : MonoBehaviour
 
     private void SetJudge(Sprite sprite, string trigger, AudioClip clip)
     {
-        if (judgeImage != null && sprite != null) judgeImage.sprite = sprite;
+        SetSprite(judgeImage, sprite);
         if (judgeAnimator != null) judgeAnimator.SetTrigger(trigger);
         PlayClip(clip);
     }
@@ -245,6 +312,13 @@ public class EvaluationManager : MonoBehaviour
     private void PlayClip(AudioClip clip)
     {
         if (audioSource != null && clip != null) audioSource.PlayOneShot(clip);
+    }
+
+    private static void SetSprite(Image image, Sprite sprite)
+    {
+        if (image == null || sprite == null) return;
+        image.sprite = sprite;
+        image.color = Color.white; // 회색 자리표시 색을 지우고 원래 색으로
     }
 
     private static void SetActive(GameObject target, bool active)
@@ -257,20 +331,18 @@ public class EvaluationManager : MonoBehaviour
         if (text != null) text.text = value;
     }
 
+    /// <summary>다시하기 → 02 대기 화면 (난이도 유지)</summary>
     public void Retry()
     {
         GameSession.StartNewRound(GameSession.Difficulty);
-        if (string.IsNullOrEmpty(retrySceneName)) SceneManager.LoadScene(0);
-        else SceneManager.LoadScene(retrySceneName);
+        GameScenes.TryLoad(retrySceneName);
     }
 
+    /// <summary>나가기 → 01 시작 화면</summary>
     public void Exit()
     {
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+        GameSession.StartNewRound(GameSession.Difficulty);
+        GameScenes.TryLoad(exitSceneName);
     }
 
     /// <summary>평가 씬만 단독으로 테스트할 때 쓰는 가짜 한 판</summary>
@@ -279,13 +351,13 @@ public class EvaluationManager : MonoBehaviour
         GameSession.StartNewRound(Difficulty.Normal);
         GameSession.TargetDish = Dish.Sushi;
         GameSession.RevealedIngredients.AddRange(new[] { Ingredient.Rice, Ingredient.Fish });
-        GameSession.HiddenIngredients.Add(Ingredient.Egg);
-        foreach (Ingredient ingredient in new[] { Ingredient.Rice, Ingredient.Fish, Ingredient.Egg, Ingredient.Tomato })
+        GameSession.HiddenIngredients.Add(Ingredient.Shrimp);
+        foreach (Ingredient ingredient in new[] { Ingredient.Rice, Ingredient.Shrimp })
         {
             GameSession.TrySelectIngredient(ingredient);
         }
 
-        bool[] outcomes = { true, true, true, false };
+        bool[] outcomes = { true, false };
         List<RecipeBook.Step> queue = GameSession.GetCookingQueue();
         for (int i = 0; i < queue.Count; i++)
         {
