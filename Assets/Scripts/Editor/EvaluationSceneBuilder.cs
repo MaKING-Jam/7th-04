@@ -56,11 +56,11 @@ public static class EvaluationSceneBuilder
 
         Image card = Box(result.transform, "ScoreCard", new Vector2(390f, -24f), new Vector2(900f, 409f), Color.white, Ink);
         Transform c = card.transform;
-        var recipe = Row(c, "Recipe", "레시피 점수 (심사위원)", 150f);
-        var performance = Row(c, "Performance", "퍼포먼스 점수 (박수 − 야유, 가중치 높음)", 95f);
-        MakeText(c, "PerformanceNote", "음수가 될 수 있음", 20f, new Vector2(-90f, 64f), new Vector2(680f, 30f), Red, TextAlignmentOptions.Left);
+        var recipe = Row(c, "Recipe", "레시피 점수", 150f);
+        var performance = Row(c, "Performance", "퍼포먼스 점수", 95f);
+        TextMeshProUGUI performanceNote = MakeText(c, "PerformanceNote", "음수가 될 수 있음", 20f, new Vector2(-90f, 64f), new Vector2(680f, 30f), Red, TextAlignmentOptions.Left);
         var hidden = Row(c, "Hidden", "히든 재료 보너스", 25f);
-        var time = Row(c, "Time", "남은 시간 보너스 (비율 낮음)", -30f);
+        var time = Row(c, "Time", "남은 시간 보너스", -30f);
         Box(c, "Divider", new Vector2(0f, -65f), new Vector2(820f, 3f), Placeholder);
         MakeText(c, "TotalLabel", "총점", 40f, new Vector2(-90f, -105f), new Vector2(680f, 60f), Ink, TextAlignmentOptions.Left, true);
         TextMeshProUGUI total = MakeText(c, "TotalValue", "", 44f, new Vector2(270f, -105f), new Vector2(280f, 60f), Orange, TextAlignmentOptions.Right, true);
@@ -69,8 +69,11 @@ public static class EvaluationSceneBuilder
         Image rivalBox = Box(result.transform, "RivalCompare", new Vector2(300f, -293f), new Vector2(720f, 81f), LightBlue, Blue);
         TextMeshProUGUI rival = MakeText(rivalBox.transform, "RivalCompareText", "", 30f, Vector2.zero, new Vector2(700f, 70f), Ink, TextAlignmentOptions.Center, true);
         rival.enableWordWrapping = false;
-        MakeText(result.transform, "RivalNote", "라이벌 요리 퀄리티는 난이도에 따라 달라져요. 어려운 요리로 퍼포먼스를 노리다 실수하면 질 수 있어요.",
+        TextMeshProUGUI rivalNote = MakeText(result.transform, "RivalNote", "라이벌 요리 퀄리티는 난이도에 따라 달라져요. 어려운 요리로 퍼포먼스를 노리다 실수하면 질 수 있어요.",
             22f, new Vector2(390f, -365f), new Vector2(900f, 60f), background != null ? LightText : Muted, TextAlignmentOptions.Left);
+        // 설명용 보조 글자는 본 게임 화면에선 숨김 (오브젝트를 켜면 다시 보임)
+        performanceNote.gameObject.SetActive(false);
+        rivalNote.gameObject.SetActive(false);
 
         GameObject applause = MakeText(result.transform, "ApplauseEffect", "짝짝짝!", 56f, new Vector2(-720f, 440f), new Vector2(400f, 90f), Green, TextAlignmentOptions.Center, true).gameObject;
         GameObject boo = MakeText(result.transform, "BooEffect", "우우~", 56f, new Vector2(720f, 440f), new Vector2(400f, 90f), Red, TextAlignmentOptions.Center, true).gameObject;

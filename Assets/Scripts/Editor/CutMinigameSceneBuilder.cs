@@ -66,6 +66,9 @@ public static class CutMinigameSceneBuilder
         TextMeshProUGUI result = MakeText(p, "ResultText", "", 48f, new Vector2(0f, -420f), new Vector2(1200f, 80f), Orange, TextAlignmentOptions.Center, true);
 
         if (background != null) FitTextsOnWood(title, instruction, mistakes, result);
+        // 본 게임 화면에선 빼는 보조 글자 (점선이 초록으로 바뀌는 걸로 진행이 보임). 다시 보이게 하려면 오브젝트를 켜면 됨
+        progress.gameObject.SetActive(false);
+        mistakes.gameObject.SetActive(false);
 
         // 관객 반응 팝업 (우측 상단)
         Image popup = Box(p, "AudiencePopupBox", new Vector2(700f, 470f), new Vector2(420f, 70f), Green);

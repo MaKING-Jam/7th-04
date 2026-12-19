@@ -53,6 +53,8 @@ public static class BoilMinigameSceneBuilder
         TextMeshProUGUI result = MakeText(p, "ResultText", "", 56f, new Vector2(0f, -420f), new Vector2(1200f, 90f), Orange, TextAlignmentOptions.Center, true);
 
         if (background != null) FitTextsOnWood(title, instruction, outTime, result);
+        // 본 게임 화면에선 빼는 보조 글자 (구간 유지 진행 글자는 다른 진행 표시가 없어서 남김)
+        outTime.gameObject.SetActive(false);
 
         // 관객 반응 팝업 (우측 상단)
         Image popup = Box(p, "AudiencePopupBox", new Vector2(700f, 470f), new Vector2(420f, 70f), Green);

@@ -92,15 +92,22 @@ public static class SceneBuilderUtil
 
     /// <summary>
     /// 미니게임 나무판 배경 위로 글자 자리·색을 맞춘다.
-    /// 배경 그림의 판 윗선이 화면 위에서 약 150px, 아랫선이 약 950px이라 제목·결과를 판 안쪽으로 옮기고,
+    /// 제목은 화면 맨 위 가운데(판 바깥 어두운 테두리)로 올리고 흰 테두리를 입힌다.
+    /// 배경 그림의 판 윗선이 화면 위에서 약 150px, 아랫선이 약 950px이라 안내·결과 글자는 판 안쪽에 두고,
     /// 주황·회색 글자는 나무색에 묻혀서 진한 갈색·빨강으로 바꾼다.
     /// </summary>
     public static void FitTextsOnWood(TMP_Text title, TMP_Text instruction, TMP_Text subText, TMP_Text result)
     {
-        if (title != null) title.rectTransform.anchoredPosition = new Vector2(0f, 340f);
+        if (title != null)
+        {
+            title.rectTransform.anchoredPosition = new Vector2(0f, 470f);
+            title.rectTransform.sizeDelta = new Vector2(800f, 90f); // 왼쪽 시간·점수 칸, 오른쪽 관객 팝업과 겹치지 않게
+            title.fontSize = 60f;
+            ApplyOutline(title, Color.white, 1f);
+        }
         if (instruction != null)
         {
-            instruction.rectTransform.anchoredPosition = new Vector2(0f, 272f);
+            instruction.rectTransform.anchoredPosition = new Vector2(0f, 320f);
             instruction.color = WoodAccent;
         }
         if (subText != null) subText.color = WoodInk;
@@ -109,6 +116,52 @@ public static class SceneBuilderUtil
             result.rectTransform.anchoredPosition = new Vector2(0f, -375f);
             result.color = WoodAccent;
         }
+    }
+
+    /// <summary>
+    /// 글자에 테두리를 입힌다. 폰트 옆에 "&lt;폰트&gt; - Outline.mat" 머티리얼을 만들어(있으면 재사용) 이 글자에만 쓴다.
+    /// 머티리얼 파일로 저장해야 빌드에서도 테두리 셰이더가 빠지지 않는다.
+    /// 굵은 글자는 Galmuri11-Bold 폰트 에셋이 따로 그리므로 굵은 폰트 에셋을 직접 쓰게 바꾼 뒤 입힌다.
+    /// </summary>
+    public static void ApplyOutline(TMP_Text text, Color color, float thickness)
+    {
+        TMP_FontAsset font = text.font != null ? text.font : TMP_Settings.defaultFontAsset;
+        if (font == null || font.material == null) return;
+
+        if ((text.fontStyle & FontStyles.Bold) != 0)
+        {
+            TMP_FontWeightPair[] weights = font.fontWeightTable;
+            TMP_FontAsset bold = weights != null && weights.Length > 7 ? weights[7].regularTypeface : null;
+            if (bold != null && bold.material != null)
+            {
+                font = bold;
+                text.font = bold;
+                text.fontStyle &= ~FontStyles.Bold;
+            }
+        }
+
+        string folder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(font)).Replace('\\', '/');
+        string path = $"{folder}/{font.name} - Outline.mat";
+        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null)
+        {
+            material = new Material(font.material);
+            AssetDatabase.CreateAsset(material, path);
+        }
+        material.CopyPropertiesFromMaterial(font.material); // 폰트 아틀라스·SDF 값은 원본을 따라감
+        // TMP의 Outline은 글자 안쪽까지 먹어서 갈무리처럼 획이 얇은 도트 글꼴은 글자가 뭉개진다.
+        // 그래서 글자 바깥쪽에만 생기는 Underlay(그림자)를 위치 0으로 두고 부풀려 테두리로 쓴다.
+        material.DisableKeyword(ShaderUtilities.Keyword_Outline);
+        material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+        material.SetColor(ShaderUtilities.ID_UnderlayColor, color);
+        material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
+        material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0f);
+        material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0f);
+        material.SetFloat(ShaderUtilities.ID_UnderlayDilate, thickness);
+        EditorUtility.SetDirty(material);
+        AssetDatabase.SaveAssets();
+
+        text.fontSharedMaterial = material;
     }
 
     /// <summary>그림 버튼. 누르면 pressed 그림으로 바뀐다. 그림이 없으면 단색 버튼</summary>
