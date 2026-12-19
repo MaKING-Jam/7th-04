@@ -88,8 +88,11 @@ public class ScoreBreakdown
     /// <summary>최종 점수가 기준 이상이면 관객 박수, 아니면 야유</summary>
     public bool CrowdCheers;
 
-    /// <summary>라이벌 이상이면 승리 (동점 포함)</summary>
-    public bool Win => Total >= RivalScore;
+    /// <summary>전역 제한 시간 안에 요리를 끝내지 못함 → 모든 점수 0 (라이벌 점수만 계산)</summary>
+    public bool TimedOut;
+
+    /// <summary>라이벌 이상이면 승리 (동점 포함). 시간 초과는 0점이어도 무조건 패배</summary>
+    public bool Win => !TimedOut && Total >= RivalScore;
 }
 
 public static class ScoreCalculator
@@ -104,6 +107,19 @@ public static class ScoreCalculator
             MadeRecipe = RecipeBook.FindBestRecipe(GameSession.SelectedIngredients, GameSession.TargetDish)
         };
         b.MadeDish = b.MadeRecipe?.Dish ?? Dish.None;
+
+        // 0) 시간 초과: 진행 중이던 요리는 무효. 레시피·히든·퍼포먼스·시간 점수 모두 0
+        if (GameSession.TimedOut)
+        {
+            b.TimedOut = true;
+            b.MadeRecipe = null;
+            b.MadeDish = Dish.None;
+            b.DishIsGood = false;
+            b.DishQuality = 1;
+            b.CrowdCheers = false;
+            b.RivalScore = RollRivalScore(s, rng);
+            return b;
+        }
 
         // 1) 레시피 점수: 재료 적합도 + 요리 일치 + 미니게임 결과
         int recipe = 0;
@@ -153,9 +169,14 @@ public static class ScoreCalculator
         b.CrowdCheers = b.Total >= s.applauseThreshold;
 
         // 5) 라이벌
-        int range = Mathf.Max(0, s.rivalRandomRange);
-        b.RivalScore = Mathf.Max(0, s.RivalBase(GameSession.Difficulty) + rng.Next(-range, range + 1));
+        b.RivalScore = RollRivalScore(s, rng);
 
         return b;
+    }
+
+    private static int RollRivalScore(ScoreSettings s, System.Random rng)
+    {
+        int range = Mathf.Max(0, s.rivalRandomRange);
+        return Mathf.Max(0, s.RivalBase(GameSession.Difficulty) + rng.Next(-range, range + 1));
     }
 }

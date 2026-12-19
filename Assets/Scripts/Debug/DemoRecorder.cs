@@ -11,16 +11,19 @@ using UnityEngine;
 public class DemoRecorder : MonoBehaviour
 {
     private const string RequestKey = "CookingKing.DemoRecordFolder";
+    private const string UntilEvaluationKey = "CookingKing.DemoUntilEvaluation";
 
     [SerializeField] private int framesPerSecond = 30;
     [SerializeField] private float maxSeconds = 45f;
     [SerializeField] private float secondsAfterFinish = 2f;
 
     private string folder;
+    private bool untilEvaluation; // 시간 초과 데모: 씬이 바뀌어도 계속 찍고, 평가 화면 연출이 끝나면 멈춘다
 
     /// <summary>다음 재생 때 녹화하도록 예약 (에디터 메뉴에서 호출)</summary>
-    public static void Request(string outputFolder)
+    public static void Request(string outputFolder, bool untilEvaluation = false)
     {
+        PlayerPrefs.SetInt(UntilEvaluationKey, untilEvaluation ? 1 : 0);
         PlayerPrefs.SetString(RequestKey, outputFolder);
         PlayerPrefs.Save();
     }
@@ -36,6 +39,9 @@ public class DemoRecorder : MonoBehaviour
         DemoMode.AutoPlay = true;
         var recorder = new GameObject("DemoRecorder").AddComponent<DemoRecorder>();
         recorder.folder = requested;
+        recorder.untilEvaluation = PlayerPrefs.GetInt(UntilEvaluationKey, 0) == 1;
+        PlayerPrefs.DeleteKey(UntilEvaluationKey);
+        if (recorder.untilEvaluation) DontDestroyOnLoad(recorder.gameObject);
     }
 
     private IEnumerator Start()
@@ -56,6 +62,13 @@ public class DemoRecorder : MonoBehaviour
             frame++;
 
             float t = frame / (float)framesPerSecond;
+            if (untilEvaluation)
+            {
+                EvaluationManager evaluation = FindObjectOfType<EvaluationManager>();
+                if (evaluation != null && evaluation.IsFinished && finishedAt < 0f) finishedAt = t;
+                if (t >= maxSeconds * 2f || (finishedAt >= 0f && t - finishedAt >= secondsAfterFinish + 1f)) break;
+                continue;
+            }
             if (minigame != null && minigame.IsFinished && finishedAt < 0f) finishedAt = t;
             if (t >= maxSeconds || (finishedAt >= 0f && t - finishedAt >= secondsAfterFinish)) break;
         }
@@ -63,6 +76,7 @@ public class DemoRecorder : MonoBehaviour
         Time.captureFramerate = 0;
         DemoMode.AutoPlay = false;
         Debug.Log($"[데모 녹화] {frame}프레임 저장 완료: {folder}");
+        if (untilEvaluation) Destroy(gameObject);
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #endif

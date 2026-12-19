@@ -53,6 +53,10 @@ public class EvaluationManager : MonoBehaviour
     [SerializeField] private string tastingTitle = "심사위원 시식 중…";
     [SerializeField] private string goodLine = "\"음~ 훌륭하군!\"";
     [SerializeField] private string badLine = "\"콜록콜록…\"";
+    [Header("시간 초과 (전역 7분 타이머 종료)")]
+    [SerializeField] private string timeUpTitle = "시간 종료!";
+    [SerializeField] private string timeUpLine = "\"시간이 다 됐는데… 요리가 없잖아!\"";
+    [SerializeField] private string timeUpDishLine = "시간 초과 · 요리를 완성하지 못했어요\n<size=80%>모든 점수 0점 처리</size>";
     [SerializeField] private float tastingSeconds = 1.5f;
     [SerializeField] private float reactionSeconds = 2f;
 
@@ -136,6 +140,9 @@ public class EvaluationManager : MonoBehaviour
 
     public ScoreBreakdown Result { get; private set; }
 
+    /// <summary>점수 화면 연출이 끝나 버튼까지 나왔는지 (데모 녹화가 끝을 알 때 쓴다)</summary>
+    public bool IsFinished => finished;
+
     private void Awake()
     {
         if (retryButton != null) retryButton.onClick.AddListener(Retry);
@@ -151,6 +158,7 @@ public class EvaluationManager : MonoBehaviour
 
         Result = ScoreCalculator.Calculate(scoreSettings);
         ResetView();
+        if (Result.TimedOut) SetText(cutsceneTitleText, timeUpTitle);
         StartCoroutine(PlaySequence());
     }
 
@@ -197,7 +205,14 @@ public class EvaluationManager : MonoBehaviour
 
         // 1. 04-0 심사 컷씬
         yield return Wait(tastingSeconds);
-        if (r.DishIsGood)
+        if (r.TimedOut)
+        {
+            // 완성된 요리가 없다: 심사위원이 당황(기침 포즈)하고 바로 결과 발표로
+            SetJudge(judgeCoughSprite, "Cough", coughClip);
+            SetText(judgeLineText, timeUpLine);
+            if (judgeImage != null && !skipRequested) StartCoroutine(Shake(judgeImage.rectTransform, 0.5f, 12f));
+        }
+        else if (r.DishIsGood)
         {
             SetJudge(judgeHappySprite, "Eat", eatClip);
             SetText(judgeLineText, goodLine);
@@ -365,6 +380,12 @@ public class EvaluationManager : MonoBehaviour
 
     private void ShowDish(ScoreBreakdown r)
     {
+        if (r.TimedOut)
+        {
+            SetText(dishText, timeUpDishLine);
+            return;
+        }
+
         if (dishImage != null && dishSprites != null)
         {
             DishSprite match = null;
