@@ -29,7 +29,7 @@ public class BoilMinigame : MonoBehaviour
     [SerializeField] private float requiredHoldSeconds = 15f;
     [SerializeField] private float booAfterOutSeconds = 2f;
     [SerializeField] private int maxBoos = 3;
-    [SerializeField] private int booPoints = 5;
+    [SerializeField] private int booPoints = GameSession.DefaultBooPoints;
     [SerializeField] private int successApplausePoints = 10;
     [Tooltip("구간을 이 시간만큼 유지할 때마다 작은 박수 (0이면 없음)")]
     [SerializeField] private float milestoneSeconds = 5f;
