@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/Scenes/01_Title.unity
     guid: bf61df880f9451642b6c9cfebf18f176
   - enabled: 1
+    path: Assets/Scenes/02_Lobby.unity
+    guid: 10ebab6f3436a074ba4831846d234ad6
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 8c9cfa26abfee488c85f1582747f6a02
   - enabled: 1
@@ -17,4 +20,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/BoilMinigameScene.unity
     guid: 6f466a5a9d48a41a7849dc96a60f6e4e
+  - enabled: 1
+    path: Assets/Scenes/CutMinigameScene.unity
+    guid: 3f9e4a65cac624abdadc038a9c7a4bb7
   m_configObjects: {}

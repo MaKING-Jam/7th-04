@@ -13,39 +13,54 @@ using static SceneBuilderUtil;
 public static class EvaluationSceneBuilder
 {
     private const string ScenePath = "Assets/Scenes/" + GameScenes.Evaluation + ".unity";
+    private const string Art = SpriteFolder + "evaluation/";
+    private static readonly Color LightText = new Color(0.92f, 0.88f, 0.9f);
 
     [MenuItem("Tools/요리왕/평가 화면 씬 만들기")]
     public static void Build()
     {
+        // 디자인 에셋 (없으면 회색 자리표시로 만든다)
+        Sprite background = LoadSprite(Art + "eval_background.png");
+        Sprite judgeTasting = LoadSprite(Art + "judge_tasting.png");
+        Sprite judgeWin = LoadSprite(Art + "judge_win.png");
+        Sprite judgeLose = LoadSprite(Art + "judge_lose.png");
+        Sprite retryNormal = LoadSprite(Art + "btn_retry.png");
+        Sprite retryPressed = LoadSprite(Art + "btn_retry_pressed.png");
+        Sprite exitNormal = LoadSprite(Art + "btn_exit.png");
+        Sprite exitPressed = LoadSprite(Art + "btn_exit_pressed.png");
+        Color onBackground = background != null ? Color.white : Ink; // 어두운 무대 배경 위 글자
+
         Transform root = BeginScene(ScenePath, "평가 화면", out Scene scene);
         if (root == null) return;
 
         // 04-0 심사 컷씬
-        GameObject cutscene = Panel(root, "CutscenePanel", Background);
+        GameObject cutscene = Panel(root, "CutscenePanel", Background, background);
         TextMeshProUGUI cutsceneTitle = MakeText(cutscene.transform, "CutsceneTitle", "심사위원 시식 중…", 56f,
-            new Vector2(0f, 420f), new Vector2(1400f, 100f), Ink, TextAlignmentOptions.Center, true);
-        Image judge = Box(cutscene.transform, "Judge", new Vector2(0f, 40f), new Vector2(520f, 520f), Placeholder, Muted);
+            new Vector2(0f, 420f), new Vector2(1400f, 100f), onBackground, TextAlignmentOptions.Center, true);
+        Image judge = Box(cutscene.transform, "Judge", new Vector2(0f, 20f), new Vector2(560f, 560f), Placeholder, Muted);
         MakeText(judge.transform, "Placeholder", "심사위원", 32f, Vector2.zero, new Vector2(500f, 80f), Muted);
+        ApplySprite(judge, judgeTasting);
         TextMeshProUGUI judgeLine = MakeText(cutscene.transform, "JudgeLine", "", 52f,
-            new Vector2(0f, -330f), new Vector2(1600f, 100f), Ink, TextAlignmentOptions.Center, true);
+            new Vector2(0f, -330f), new Vector2(1600f, 100f), onBackground, TextAlignmentOptions.Center, true);
 
         // 04 평가 화면
-        GameObject result = Panel(root, "ResultPanel", Background);
-        MakeText(result.transform, "Title", "심사 결과", 60f, new Vector2(0f, 465f), new Vector2(800f, 100f), Ink, TextAlignmentOptions.Center, true);
+        GameObject result = Panel(root, "ResultPanel", Background, background);
+        MakeText(result.transform, "Title", "심사 결과", 60f, new Vector2(0f, 465f), new Vector2(800f, 100f), onBackground, TextAlignmentOptions.Center, true);
 
         Image resultJudge = Box(result.transform, "Judge", new Vector2(0f, 315f), new Vector2(420f, 163f), Placeholder, Muted);
         MakeText(resultJudge.transform, "Placeholder", "심사위원", 26f, Vector2.zero, new Vector2(400f, 60f), Muted);
+        ApplySprite(resultJudge, judgeTasting);
 
         Image dish = Box(result.transform, "DishImage", new Vector2(-510f, -45f), new Vector2(660f, 450f), Placeholder, Muted);
         TextMeshProUGUI dishText = MakeText(dish.transform, "DishText", "", 30f, new Vector2(0f, -160f), new Vector2(620f, 120f), Ink);
 
         Image card = Box(result.transform, "ScoreCard", new Vector2(390f, -24f), new Vector2(900f, 409f), Color.white, Ink);
         Transform c = card.transform;
-        var recipe = Row(c, "Recipe", "레시피 점수 (심사위원)", 150f);
-        var performance = Row(c, "Performance", "퍼포먼스 점수 (박수 − 야유, 가중치 높음)", 95f);
-        MakeText(c, "PerformanceNote", "음수가 될 수 있음", 20f, new Vector2(-90f, 64f), new Vector2(680f, 30f), Red, TextAlignmentOptions.Left);
+        var recipe = Row(c, "Recipe", "레시피 점수", 150f);
+        var performance = Row(c, "Performance", "퍼포먼스 점수", 95f);
+        TextMeshProUGUI performanceNote = MakeText(c, "PerformanceNote", "음수가 될 수 있음", 20f, new Vector2(-90f, 64f), new Vector2(680f, 30f), Red, TextAlignmentOptions.Left);
         var hidden = Row(c, "Hidden", "히든 재료 보너스", 25f);
-        var time = Row(c, "Time", "남은 시간 보너스 (비율 낮음)", -30f);
+        var time = Row(c, "Time", "남은 시간 보너스", -30f);
         Box(c, "Divider", new Vector2(0f, -65f), new Vector2(820f, 3f), Placeholder);
         MakeText(c, "TotalLabel", "총점", 40f, new Vector2(-90f, -105f), new Vector2(680f, 60f), Ink, TextAlignmentOptions.Left, true);
         TextMeshProUGUI total = MakeText(c, "TotalValue", "", 44f, new Vector2(270f, -105f), new Vector2(280f, 60f), Orange, TextAlignmentOptions.Right, true);
@@ -54,14 +69,20 @@ public static class EvaluationSceneBuilder
         Image rivalBox = Box(result.transform, "RivalCompare", new Vector2(300f, -293f), new Vector2(720f, 81f), LightBlue, Blue);
         TextMeshProUGUI rival = MakeText(rivalBox.transform, "RivalCompareText", "", 30f, Vector2.zero, new Vector2(700f, 70f), Ink, TextAlignmentOptions.Center, true);
         rival.enableWordWrapping = false;
-        MakeText(result.transform, "RivalNote", "라이벌 요리 퀄리티는 난이도에 따라 달라져요. 어려운 요리로 퍼포먼스를 노리다 실수하면 질 수 있어요.",
-            22f, new Vector2(540f, -360f), new Vector2(1200f, 40f), Muted, TextAlignmentOptions.Left);
+        TextMeshProUGUI rivalNote = MakeText(result.transform, "RivalNote", "라이벌 요리 퀄리티는 난이도에 따라 달라져요. 어려운 요리로 퍼포먼스를 노리다 실수하면 질 수 있어요.",
+            22f, new Vector2(390f, -365f), new Vector2(900f, 60f), background != null ? LightText : Muted, TextAlignmentOptions.Left);
+        // 설명용 보조 글자는 본 게임 화면에선 숨김 (오브젝트를 켜면 다시 보임)
+        performanceNote.gameObject.SetActive(false);
+        rivalNote.gameObject.SetActive(false);
 
         GameObject applause = MakeText(result.transform, "ApplauseEffect", "짝짝짝!", 56f, new Vector2(-720f, 440f), new Vector2(400f, 90f), Green, TextAlignmentOptions.Center, true).gameObject;
         GameObject boo = MakeText(result.transform, "BooEffect", "우우~", 56f, new Vector2(720f, 440f), new Vector2(400f, 90f), Red, TextAlignmentOptions.Center, true).gameObject;
 
-        Button retry = MakeButton(result.transform, "RetryButton", "다시하기", new Vector2(-116f, -448f), new Vector2(225f, 88f), Orange, Color.white);
-        Button exit = MakeButton(result.transform, "ExitButton", "나가기", new Vector2(129f, -448f), new Vector2(195f, 88f), Color.white, Ink, Ink);
+        // 버튼 그림 비율(839×302)에 맞춘 크기
+        Button retry = SpriteButton(result.transform, "RetryButton", "다시하기", new Vector2(-135f, -448f), new Vector2(245f, 88f),
+            retryNormal, retryPressed, Orange, Color.white);
+        Button exit = SpriteButton(result.transform, "ExitButton", "나가기", new Vector2(135f, -448f), new Vector2(245f, 88f),
+            exitNormal, exitPressed, Color.white, Ink, Ink);
 
         // 매니저 연결
         var managerObject = new GameObject("EvaluationManager");
@@ -72,6 +93,9 @@ public static class EvaluationSceneBuilder
         var so = new SerializedObject(manager);
         Link(so, "cutscenePanel", cutscene);
         Link(so, "judgeImage", judge);
+        Link(so, "judgeIdleSprite", judgeTasting);
+        Link(so, "judgeWinSprite", judgeWin);
+        Link(so, "judgeLoseSprite", judgeLose);
         Link(so, "cutsceneTitleText", cutsceneTitle);
         Link(so, "judgeLineText", judgeLine);
         Link(so, "resultPanel", result);

@@ -12,7 +12,7 @@ using UnityEngine.UI;
 /// - 전체 타이머는 계속 흐르고, 0이 되면 실패로 끝난다
 /// 끝나면 결과를 GameSession에 기록하고 요리 화면으로 돌아간다.
 /// </summary>
-public class BoilMinigame : MonoBehaviour
+public class BoilMinigame : MonoBehaviour, IMinigame
 {
     [System.Serializable]
     public class DifficultyTuning
@@ -68,6 +68,16 @@ public class BoilMinigame : MonoBehaviour
     [SerializeField] private Color zoneInColor = new Color(0.45f, 0.78f, 0.55f);
     [SerializeField] private Color zoneOutColor = new Color(0.85f, 0.85f, 0.82f);
 
+    [Header("냄비 그림")]
+    [SerializeField] private Image potImage;
+    [Tooltip("재료별 냄비 그림. 맞는 재료가 없으면 첫 번째를 쓴다")]
+    [SerializeField] private PotLook[] potLooks;
+    [Tooltip("보글보글 프레임이 바뀌는 간격(초)")]
+    [SerializeField] private float potFrameSeconds = 0.25f;
+
+    [Header("결과 배너")]
+    [SerializeField] private ResultBanner resultBanner = new ResultBanner();
+
     [Header("흐름")]
     [Tooltip("전체 타이머를 이 미니게임에서 흘릴지 (다른 곳에서 흘리고 있으면 끄기)")]
     [SerializeField] private bool tickGlobalTimer = true;
@@ -84,10 +94,22 @@ public class BoilMinigame : MonoBehaviour
     [Tooltip("자동 플레이 중 일부러 손을 떼는 구간(초). 야유 연출을 보여 주기 위함. (0,0)이면 실수 없음")]
     [SerializeField] private Vector2 autoPlayMistakeWindow = new Vector2(6.5f, 10f);
 
-    /// <summary>데모 녹화 메뉴가 켜는 자동 플레이 스위치</summary>
-    public static bool ForceAutoPlay;
+
+    /// <summary>
+    /// 재료 하나의 냄비 그림: 적정 구간 안이면 boilFrames를 번갈아(보글보글),
+    /// 온도가 구간보다 높으면 overflow(넘침), 낮으면 첫 프레임에서 멈춤
+    /// </summary>
+    [System.Serializable]
+    public class PotLook
+    {
+        public Ingredient ingredient;
+        public Sprite[] boilFrames;
+        public Sprite overflow;
+    }
 
     private Ingredient ingredient;
+    private PotLook potLook;
+    private bool failedByOverflow;
     private DifficultyTuning tuning;
     private float temperature = 0.5f; // 적정 구간과 같은 높이에서 시작
     private float velocity;
@@ -128,6 +150,8 @@ public class BoilMinigame : MonoBehaviour
         };
         nextMilestone = milestoneSeconds;
         if (pot != null) potOrigin = pot.anchoredPosition;
+        potLook = FindPotLook(ingredient);
+        resultBanner.Hide();
 
         SetText(titleText, TitleFor(ingredient));
         SetText(instructionText, "떨어지지 말고 올라가세요!  [ A / D ]");
@@ -163,7 +187,7 @@ public class BoilMinigame : MonoBehaviour
     private void StepHeat(float dt)
     {
         bool hotter, cooler;
-        if (autoPlay || ForceAutoPlay)
+        if (autoPlay || DemoMode.AutoPlay)
         {
             AutoPilot(out hotter, out cooler);
         }
@@ -250,7 +274,11 @@ public class BoilMinigame : MonoBehaviour
         }
 
         if (holdSeconds >= requiredHoldSeconds) StartCoroutine(Finish(true, "성공!"));
-        else if (booCount >= maxBoos) StartCoroutine(Finish(false, "실패… 너무 오래 벗어났어요"));
+        else if (booCount >= maxBoos)
+        {
+            failedByOverflow = temperature > zoneCenter; // 너무 뜨거워서 끝났으면 넘친 냄비로 멈춤
+            StartCoroutine(Finish(false, "실패… 너무 오래 벗어났어요"));
+        }
         else if (tickGlobalTimer && GameSession.IsTimeUp) StartCoroutine(Finish(false, "시간 초과!"));
     }
 
@@ -262,7 +290,8 @@ public class BoilMinigame : MonoBehaviour
 
         if (success) Applause(successApplausePoints, "훌륭해요! 관객 박수");
         GameSession.RecordMinigame(ingredient, MinigameType.Boil, success);
-        SetText(resultText, message);
+        SetText(resultText, resultBanner.DetailText(success, message));
+        StartCoroutine(resultBanner.Show(success));
         RefreshUI();
 
         yield return new WaitForSeconds(endDelaySeconds);
@@ -304,12 +333,44 @@ public class BoilMinigame : MonoBehaviour
             float bob = playing && inZone ? Mathf.Sin(Time.time * 18f) * 4f : 0f;
             pot.anchoredPosition = potOrigin + new Vector2(0f, bob);
         }
+        RefreshPotSprite(inZone);
 
         SetText(progressText, $"구간 유지 {Mathf.FloorToInt(Mathf.Min(holdSeconds, requiredHoldSeconds)):00} / {requiredHoldSeconds:0}초");
         SetText(outTimeText, $"구간을 벗어난 시간 {outStreak:0.0}초 · {booAfterOutSeconds:0}초 넘게 벗어나면 야유 ({booCount}/{maxBoos})");
 
         int remaining = Mathf.CeilToInt(GameSession.RemainingTimeSeconds);
         SetText(timerText, $"남은 시간 {remaining / 60:00}:{remaining % 60:00}");
+    }
+
+    private PotLook FindPotLook(Ingredient target)
+    {
+        if (potLooks == null || potLooks.Length == 0) return null;
+        foreach (PotLook look in potLooks)
+        {
+            if (look != null && look.ingredient == target) return look;
+        }
+        return potLooks[0];
+    }
+
+    private void RefreshPotSprite(bool inZone)
+    {
+        if (potImage == null || potLook == null) return;
+
+        bool tooHot = !inZone && temperature > zoneCenter;
+        Sprite sprite = null;
+        if ((playing && tooHot) || failedByOverflow) sprite = potLook.overflow;
+        if (sprite == null && potLook.boilFrames != null && potLook.boilFrames.Length > 0)
+        {
+            int frame = playing && inZone
+                ? Mathf.FloorToInt(Time.time / Mathf.Max(0.05f, potFrameSeconds)) % potLook.boilFrames.Length
+                : 0;
+            sprite = potLook.boilFrames[frame];
+        }
+        if (sprite != null && potImage.sprite != sprite)
+        {
+            potImage.sprite = sprite;
+            potImage.color = Color.white;
+        }
     }
 
     private static string TitleFor(Ingredient ingredient) => ingredient switch
