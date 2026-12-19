@@ -85,6 +85,32 @@ public class WaitingScreenManager : MonoBehaviour
     /// <summary>요리 제출이 가능한지: 조리한 재료가 있거나, 지금 고른 재료가 있으면 된다</summary>
     private bool CanSubmit => CookedIngredients.Count > 0 || HasSingleSelection;
 
+    // 조리 도구 버튼을 회색으로 만들기 전 원래 색 (다시 켤 때 되돌림)
+    private readonly Dictionary<Image, Color> toolOriginalColors = new Dictionary<Image, Color>();
+    private static readonly Color ToolDisabledTint = new Color(0.45f, 0.45f, 0.45f, 1f);
+
+    /// <summary>이 재료를 지금까지 몇 번 손질했는지 (새우처럼 자르기 → 튀기기 2단계인 재료가 있어서 센다)</summary>
+    private static int DoneSteps(Ingredient ingredient)
+    {
+        int count = 0;
+        foreach (MinigameResult result in GameSession.MinigameResults)
+        {
+            if (result.Ingredient == ingredient) count++;
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// 고른 재료로 지금 할 수 있는 조리법 (주제 요리 레시피 기준, RecipeBook.GetSteps).
+    /// 손질이 없는 재료(번)거나 손질을 다 끝낸 재료면 null
+    /// </summary>
+    private static MinigameType? NextStep(Ingredient ingredient)
+    {
+        IReadOnlyList<RecipeBook.Step> steps = RecipeBook.GetSteps(GameSession.TargetDish, ingredient);
+        int done = DoneSteps(ingredient);
+        return done < steps.Count ? steps[done].Minigame : (MinigameType?)null;
+    }
+
     private void Start()
     {
         if (GameSession.TargetDish == Dish.None)
@@ -242,12 +268,29 @@ public class WaitingScreenManager : MonoBehaviour
         if (selectedIngredient.HasValue && selectedIngredient.Value == ingredient)
         {
             selectedIngredient = null;
+            SetNotice(string.Empty);
         }
         else
         {
             selectedIngredient = ingredient;
+            bool hasSteps = RecipeBook.GetSteps(GameSession.TargetDish, ingredient).Count > 0;
+            if (!hasSteps)
+            {
+                // 번처럼 손질 없이 넣는 재료는 고르면 바로 요리에 들어간다
+                if (!CookedIngredients.Contains(ingredient) && GameSession.TrySelectIngredient(ingredient))
+                    SetNotice($"{ingredient.ToKorean()}은(는) 손질 없이 요리에 넣었어요.");
+                else
+                    SetNotice($"{ingredient.ToKorean()}은(는) 이미 요리에 들어가 있어요.");
+            }
+            else if (NextStep(ingredient) == null)
+            {
+                SetNotice($"{ingredient.ToKorean()}은(는) 손질을 모두 마쳤어요.");
+            }
+            else
+            {
+                SetNotice(string.Empty);
+            }
         }
-        SetNotice(string.Empty);
 
         RefreshSelectionUI();
     }
@@ -263,6 +306,11 @@ public class WaitingScreenManager : MonoBehaviour
         }
 
         Ingredient ingredient = selectedIngredient.Value;
+        if (NextStep(ingredient) != toolType)
+        {
+            SetNotice($"{ingredient.ToKorean()}에는 쓸 수 없는 조리법이에요.");
+            return;
+        }
         if (!CookedIngredients.Contains(ingredient) && !GameSession.TrySelectIngredient(ingredient))
         {
             SetNotice($"재료는 최대 {GameSession.MaxSelectedIngredients}개까지 쓸 수 있어요.");
@@ -334,6 +382,39 @@ public class WaitingScreenManager : MonoBehaviour
 
         if (submitCookingButton != null)
             submitCookingButton.interactable = !isSubmitted && CanSubmit;
+
+        RefreshToolButtons();
+    }
+
+    /// <summary>고른 재료에 맞는 조리 도구만 켜고, 나머지는 회색으로 만들어 누를 수 없게 한다</summary>
+    private void RefreshToolButtons()
+    {
+        MinigameType? allowed = selectedIngredient.HasValue && !isSubmitted ? NextStep(selectedIngredient.Value) : null;
+        SetToolEnabled(cutToolButton, allowed == MinigameType.Cut);
+        SetToolEnabled(stirFryToolButton, allowed == MinigameType.StirFry);
+        SetToolEnabled(deepFryToolButton, allowed == MinigameType.DeepFry);
+        SetToolEnabled(boilToolButton, allowed == MinigameType.Boil);
+    }
+
+    private void SetToolEnabled(Button button, bool enabled)
+    {
+        if (button == null) return;
+        button.interactable = enabled;
+        foreach (Image image in button.GetComponentsInChildren<Image>(true))
+        {
+            if (!toolOriginalColors.TryGetValue(image, out Color original))
+            {
+                original = image.color;
+                toolOriginalColors[image] = original;
+            }
+            image.color = enabled
+                ? original
+                : new Color(original.r * ToolDisabledTint.r, original.g * ToolDisabledTint.g, original.b * ToolDisabledTint.b, original.a);
+        }
+        foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
+        {
+            label.alpha = enabled ? 1f : 0.5f;
+        }
     }
 
     private void SetNotice(string message)

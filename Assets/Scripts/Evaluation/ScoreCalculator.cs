@@ -13,7 +13,7 @@ public class ScoreSettings
     [Tooltip("주제 요리 레시피에 있는 재료 1개당")]
     public int correctIngredientPoints = 10;
     [Tooltip("레시피에 없는 재료 1개당 감점")]
-    public int wrongIngredientPenalty = 5;
+    public int wrongIngredientPenalty = 10;
     [Tooltip("완성된 요리가 주제 요리(심사위원 선호 요리)와 같을 때")]
     public int dishMatchBonus = 20;
     [Tooltip("고른 재료가 레시피북과 정확히 일치할 때 (빠진 것도 남는 것도 없음)")]
@@ -69,6 +69,12 @@ public class ScoreBreakdown
     public RecipeBook.Recipe MadeRecipe;
     public readonly List<Ingredient> UsedHiddenIngredients = new List<Ingredient>();
 
+    /// <summary>완성된 요리(없으면 주제 요리)에 안 맞는 엉뚱한 재료 → 1개당 감점</summary>
+    public readonly List<Ingredient> WrongIngredients = new List<Ingredient>();
+
+    /// <summary>엉뚱한 재료가 너무 많아 어떤 레시피로도 볼 수 없는 "정체불명의 요리"</summary>
+    public bool MysteryDish;
+
     /// <summary>레시피북과 정확히 일치</summary>
     public bool ExactRecipe;
 
@@ -121,11 +127,27 @@ public static class ScoreCalculator
             return b;
         }
 
-        // 1) 레시피 점수: 재료 적합도 + 요리 일치 + 미니게임 결과
+        // 1) 엉뚱한 재료 판정: 완성된 레시피에 없는 재료.
+        //    맞는 재료보다 엉뚱한 재료가 같거나 많으면 그 레시피로 볼 수 없다 → 정체불명의 요리 (주제 요리 기준으로 다시 판정)
+        //    예) 계란·쌀·면·양상추 → 계란초밥과 2개만 겹치고 2개는 엉뚱함 → 정체불명의 요리
+        int matched = SplitIngredients(b.MadeRecipe, b.TargetDish, b.WrongIngredients);
+        if (b.MadeRecipe != null && b.WrongIngredients.Count >= matched)
+        {
+            b.MysteryDish = true;
+            b.MadeRecipe = null;
+            b.MadeDish = Dish.None;
+            SplitIngredients(null, b.TargetDish, b.WrongIngredients);
+        }
+        else if (b.MadeRecipe == null && GameSession.SelectedIngredients.Count > 0)
+        {
+            b.MysteryDish = true;
+        }
+
+        // 레시피 점수: 맞는 재료 +, 엉뚱한 재료 − (+ 요리 일치 + 미니게임 결과)
         int recipe = 0;
         foreach (Ingredient ingredient in GameSession.SelectedIngredients)
         {
-            bool inRecipe = RecipeBook.Contains(b.TargetDish, ingredient);
+            bool inRecipe = !b.WrongIngredients.Contains(ingredient);
             recipe += inRecipe ? s.correctIngredientPoints : -s.wrongIngredientPenalty;
 
             if (inRecipe && GameSession.HiddenIngredients.Contains(ingredient))
@@ -172,6 +194,23 @@ public static class ScoreCalculator
         b.RivalScore = RollRivalScore(s, rng);
 
         return b;
+    }
+
+    /// <summary>
+    /// 고른 재료를 맞는 재료 / 엉뚱한 재료로 나눈다. 기준은 완성된 레시피, 없으면 주제 요리의 재료 전체.
+    /// 엉뚱한 재료는 wrong에 담고, 맞는 재료 개수를 돌려준다
+    /// </summary>
+    private static int SplitIngredients(RecipeBook.Recipe made, Dish target, List<Ingredient> wrong)
+    {
+        wrong.Clear();
+        var allowed = made != null ? new List<Ingredient>(made.Ingredients) : RecipeBook.GetIngredients(target);
+        int matched = 0;
+        foreach (Ingredient ingredient in GameSession.SelectedIngredients)
+        {
+            if (allowed.Contains(ingredient)) matched++;
+            else wrong.Add(ingredient);
+        }
+        return matched;
     }
 
     private static int RollRivalScore(ScoreSettings s, System.Random rng)
