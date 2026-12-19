@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class GameScenes
 {
-    public const string Start = "01_Title";               // 01 시작 화면 (PR #3)
+    public const string Start = "01-1_Title";             // 01 시작 화면 ("게임 시작" 버튼이 있는 첫 화면)
     public const string Waiting = "02_Lobby";             // 02 미니게임 대기 화면 (TitleUI.nextSceneName과 같게)
     public const string Kitchen = "KitchenScene";         // 03 요리 화면 (주방)
     public const string CutMinigame = "CutMinigameScene";   // 03-1 자르기·다지기
@@ -25,5 +25,15 @@ public static class GameScenes
         }
         Debug.LogWarning($"[GameScenes] '{sceneName}' 씬이 Build Settings에 없습니다. 씬을 만들고 Build Settings에 추가해 주세요.");
         return false;
+    }
+
+    /// <summary>게임 종료. 빌드에서는 프로그램을 닫고, 에디터에서는 재생을 멈춘다</summary>
+    public static void QuitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 }
