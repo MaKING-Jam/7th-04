@@ -27,6 +27,20 @@ public static class SceneBuilderUtil
     /// 스프라이트 불러오기. 처음 가져온 이미지는 Sprite·밉맵 끔·무압축으로 바꿔 다시 가져온다 (도트 그림이 흐려지지 않게).
     /// 파일이 없으면 null을 돌려주고, 그 자리는 회색 자리표시로 남는다.
     /// </summary>
+    /// <summary>9칸 자르기(Sliced)용 테두리(왼쪽, 아래, 오른쪽, 위 px)를 지정해서 불러온다</summary>
+    public static Sprite LoadSprite(string path, Vector4 border)
+    {
+        Sprite sprite = LoadSprite(path);
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (sprite != null && importer != null && importer.spriteBorder != border)
+        {
+            importer.spriteBorder = border;
+            importer.SaveAndReimport();
+            sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+        return sprite;
+    }
+
     public static Sprite LoadSprite(string path)
     {
         var importer = AssetImporter.GetAtPath(path) as TextureImporter;
@@ -194,7 +208,9 @@ public static class SceneBuilderUtil
     /// 왼쪽 위 남은 시간 칸. 시계 그림(timer_pill.png)이 있으면 그림 오른쪽 칸에 "00:00"만 쓰고 compact = true,
     /// 없으면 예전처럼 흰 상자에 "남은 시간 00:00".
     /// </summary>
-    public static TextMeshProUGUI MakeTimerPill(Transform parent, out bool compact)
+    public static TextMeshProUGUI MakeTimerPill(Transform parent, out bool compact) => MakeTimerPill(parent, out compact, new Vector2(-815f, 476f));
+
+    public static TextMeshProUGUI MakeTimerPill(Transform parent, out bool compact, Vector2 position)
     {
         Sprite art = LoadSprite(SpriteFolder + "minigame/timer_pill.png");
         compact = art != null;
@@ -205,7 +221,7 @@ public static class SceneBuilderUtil
         }
 
         var size = new Vector2(210f, 210f * art.rect.height / art.rect.width);
-        Image image = Box(parent, "TimerPill", new Vector2(-815f, 476f), size, Color.white);
+        Image image = Box(parent, "TimerPill", position, size, Color.white);
         image.sprite = art;
         image.preserveAspect = true;
         image.raycastTarget = false;
@@ -249,6 +265,26 @@ public static class SceneBuilderUtil
         frameImage.sprite = frame;
         foreach (Image image in new[] { backImage, fillImage, frameImage }) image.raycastTarget = false;
         return fillImage;
+    }
+
+    /// <summary>9칸 자르기 그림 상자 (sprite가 없으면 단색 상자)</summary>
+    public static Image SlicedBox(Transform parent, string name, Vector2 position, Vector2 size, Sprite sprite, Color fallback)
+    {
+        Image image = Box(parent, name, position, size, sprite != null ? Color.white : fallback);
+        image.sprite = sprite;
+        if (sprite != null) image.type = Image.Type.Sliced;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    /// <summary>그림 상자 (원래 비율·크기 그대로, size를 주면 그 크기)</summary>
+    public static Image SpriteBox(Transform parent, string name, Vector2 position, Sprite sprite, Vector2? size = null)
+    {
+        Vector2 s = size ?? (sprite != null ? sprite.rect.size : new Vector2(100f, 100f));
+        Image image = Box(parent, name, position, s, sprite != null ? Color.white : Placeholder);
+        image.sprite = sprite;
+        image.raycastTarget = false;
+        return image;
     }
 
     /// <summary>그림 버튼. 누르면 pressed 그림으로 바뀐다. 그림이 없으면 단색 버튼</summary>

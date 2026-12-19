@@ -13,58 +13,84 @@ public static class BoilMinigameSceneBuilder
 {
     private const string ScenePath = "Assets/Scenes/" + GameScenes.BoilMinigame + ".unity";
     private const string Art = SpriteFolder + "minigame/";
+    private const string HeatArt = Art + "heat/";
 
     [MenuItem("Tools/요리왕/삶기 미니게임 씬 만들기")]
     public static void Build()
     {
-        Sprite background = LoadSprite(SpriteFolder + "minigame/boil_background.png"); // 없으면 단색 배경
+        Sprite background = LoadSprite(Art + "boil_background.png"); // 없으면 단색 배경
         // 냄비 그림 (재료별 보글보글 2장 + 넘침)
         Sprite[] pasta = { LoadSprite(Art + "pot_pasta_1.png"), LoadSprite(Art + "pot_pasta_2.png"), LoadSprite(Art + "pot_pasta_overflow.png") };
         Sprite[] rice = { LoadSprite(Art + "pot_rice_1.png"), LoadSprite(Art + "pot_rice_2.png"), LoadSprite(Art + "pot_rice_overflow.png") };
+        // 불 조절 패널 (Heat_UI). 라벨·목표 구간은 늘려도 테두리·화살표가 안 늘어나게 9칸 자르기
+        Sprite heatPanel = LoadSprite(HeatArt + "heat_panel.png");
+        Sprite knobArt = LoadSprite(HeatArt + "knob.png");
+        Sprite keyNormal = LoadSprite(HeatArt + "key_normal.png");
+        Sprite keyPressed = LoadSprite(HeatArt + "key_pressed.png");
+        Sprite label = LoadSprite(HeatArt + "label.png", new Vector4(22f, 22f, 22f, 22f));
+        Sprite pointer = LoadSprite(HeatArt + "pointer.png");
+        Sprite target = LoadSprite(HeatArt + "target.png", new Vector4(0f, 64f, 0f, 64f));
+
         Transform root = BeginScene(ScenePath, "삶기 미니게임", out Scene scene);
         if (root == null) return;
 
         GameObject panel = Panel(root, "BoilPanel", Background, background);
         Transform p = panel.transform;
 
-        // 상단 정보
-        TextMeshProUGUI timer = MakeTimerPill(p, out bool compactTimer);
-        Image perfPill = Box(p, "PerformancePill", new Vector2(-497f, 480f), new Vector2(278f, 58f), Color.white, Ink);
-        TextMeshProUGUI performance = MakeText(perfPill.transform, "PerformanceText", "퍼포먼스 점수 0", 28f, Vector2.zero, new Vector2(270f, 50f), Ink, TextAlignmentOptions.Center, true);
+        // ── 상단 줄: 제목 라벨 · 남은 시간 · 퍼포먼스 점수 (왼쪽) / 관객 팝업 (오른쪽) ──
+        Image titlePill = SlicedBox(p, "TitlePill", new Vector2(-765f, 476f), new Vector2(300f, 78f), label, Ink);
+        TextMeshProUGUI title = MakeText(titlePill.transform, "Title", "재료 삶기", 34f, Vector2.zero, new Vector2(270f, 60f), Cream, TextAlignmentOptions.Center, true);
+        title.enableAutoSizing = true; // "스파게티면 삶기"처럼 길면 글자를 줄여 칸 안에
+        title.fontSizeMin = 22f;
+        title.fontSizeMax = 34f;
+        TextMeshProUGUI timer = MakeTimerPill(p, out bool compactTimer, new Vector2(-497f, 476f));
+        Image perfPill = SlicedBox(p, "PerformancePill", new Vector2(-222f, 476f), new Vector2(280f, 78f), label, Color.white);
+        TextMeshProUGUI performance = MakeText(perfPill.transform, "PerformanceText", "퍼포먼스 점수 0", 26f, Vector2.zero, new Vector2(250f, 60f), label != null ? Cream : Ink, TextAlignmentOptions.Center, true);
 
-        TextMeshProUGUI title = MakeText(p, "Title", "재료 삶기", 56f, new Vector2(0f, 396f), new Vector2(1200f, 90f), Ink, TextAlignmentOptions.Center, true);
-        TextMeshProUGUI instruction = MakeText(p, "Instruction", "떨어지지 말고 올라가세요!  [ A / D ]", 36f, new Vector2(0f, 317f), new Vector2(1200f, 60f), Orange, TextAlignmentOptions.Center, true);
+        // ── 안내 배너 (나무판 윗선 가운데) ──
+        Image banner = SlicedBox(p, "InstructionBanner", new Vector2(0f, 390f), new Vector2(980f, 86f), label, Color.white);
+        TextMeshProUGUI instruction = MakeText(banner.transform, "Instruction", "불을 조절해 주황색 선을 초록 구간 안에 맞춰요!", 36f, Vector2.zero, new Vector2(940f, 70f),
+            label != null ? Cream : Orange, TextAlignmentOptions.Center, true);
 
-        // 미니게임 영역
-        Image area = Box(p, "GameArea", new Vector2(0f, 15f), new Vector2(1198f, 476f), Placeholder, Muted);
-        if (background != null) HideBox(area); // 배경 그림의 나무판/도마가 영역 역할 (위치·크기는 판정용으로 유지)
-        Transform a = area.transform;
-        Image pot = Box(a, "Pot", new Vector2(-255f, 0f), new Vector2(446f, 296f), Color.white, Muted);
+        // ── 냄비 (왼쪽, 크게) ──
+        Image pot = Box(p, "Pot", new Vector2(-370f, -25f), new Vector2(780f, 518f), Color.white, Muted);
         MakeText(pot.transform, "Placeholder", "냄비", 30f, Vector2.zero, new Vector2(420f, 60f), Muted);
-        if (pasta[0] != null)
-        {
-            ApplySprite(pot, pasta[0]);
-            pot.rectTransform.sizeDelta = new Vector2(690f, 458f); // 그림 비율 그대로 약 1.55배 (나무판 영역 높이 476 안)
-            pot.rectTransform.anchoredPosition = new Vector2(-235f, 0f); // 커진 만큼 온도 막대와 안 겹치게
-            pot.raycastTarget = false;
-        }
+        ApplySprite(pot, pasta[0]);
+        pot.raycastTarget = false;
 
-        Image bar = Box(a, "TemperatureBar", new Vector2(192f, 0f), new Vector2(81f, 401f), Color.white, Ink);
-        Image zone = Box(bar.transform, "Zone", Vector2.zero, new Vector2(70f, 100f), new Color(0.45f, 0.78f, 0.55f));
-        Image marker = Box(bar.transform, "Marker", Vector2.zero, new Vector2(108f, 10f), Orange);
-        // 조작이 상하라서 키 안내를 막대 위·아래 라벨에 붙인다 (D = 높음, A = 낮음)
-        string key = ColorUtility.ToHtmlStringRGB(background != null ? WoodAccent : Orange);
-        MakeText(a, "High", $"높음 <color=#{key}>(D·↑)</color>", 28f, new Vector2(348f, 180f), new Vector2(200f, 44f), Ink, TextAlignmentOptions.Left, true);
-        MakeText(a, "Low", $"낮음 <color=#{key}>(A·↓)</color>", 28f, new Vector2(348f, -180f), new Vector2(200f, 44f), Ink, TextAlignmentOptions.Left, true);
+        // ── 불 조절 패널 (오른쪽, 680×584). 자식 위치는 Heat_UI 안내(Unity.txt) 좌표 그대로 ──
+        Image heat = SpriteBox(p, "HeatPanel", new Vector2(520f, -30f), heatPanel, new Vector2(680f, 584f));
+        Transform h = heat.transform;
 
-        // 진행 상황
-        TextMeshProUGUI progress = MakeText(p, "ProgressText", "", 34f, new Vector2(-300f, -276f), new Vector2(600f, 50f), Ink, TextAlignmentOptions.Left, true);
-        TextMeshProUGUI outTime = MakeText(p, "OutTimeText", "", 22f, new Vector2(-300f, -317f), new Vector2(600f, 36f), Muted, TextAlignmentOptions.Left);
-        TextMeshProUGUI result = MakeText(p, "ResultText", "", 56f, new Vector2(0f, -420f), new Vector2(1200f, 90f), Orange, TextAlignmentOptions.Center, true);
+        // 온도 막대: 패널 그림의 세로 홈 안쪽 (높이 393px 중 위아래 여유를 두고 380)
+        var barObject = new GameObject("TemperatureBar", typeof(RectTransform));
+        barObject.transform.SetParent(h, false);
+        var bar = (RectTransform)barObject.transform;
+        bar.sizeDelta = new Vector2(90f, 380f);
+        bar.anchoredPosition = new Vector2(-168f, 4f);
+        Image zone = SlicedBox(bar, "Target", Vector2.zero, new Vector2(90f, 100f), target, new Color(0.45f, 0.78f, 0.55f));
+        Image marker = SpriteBox(bar, "Pointer", new Vector2(-1f, 0f), pointer);
+        if (pointer == null) marker.rectTransform.sizeDelta = new Vector2(108f, 10f);
 
-        if (background != null) FitTextsOnWood(title, instruction, outTime, result);
-        // 본 게임 화면에선 빼는 보조 글자 (구간 유지 진행 글자는 다른 진행 표시가 없어서 남김)
-        outTime.gameObject.SetActive(false);
+        Image knob = SpriteBox(h, "Knob", new Vector2(108f, 32f), knobArt);
+        KeyCap(h, "KeyA", "A", new Vector2(22f, -107f), keyNormal, out Image keyAImage, out RectTransform keyALabel);
+        KeyCap(h, "KeyD", "D", new Vector2(202f, -107f), keyNormal, out Image keyDImage, out RectTransform keyDLabel);
+        Image weak = SpriteBox(h, "LabelWeak", new Vector2(24f, -197f), label);
+        MakeText(weak.transform, "Text", "약불", 30f, Vector2.zero, new Vector2(140f, 60f), Cream, TextAlignmentOptions.Center, true);
+        Image strong = SpriteBox(h, "LabelStrong", new Vector2(203f, -197f), label);
+        MakeText(strong.transform, "Text", "강불", 30f, Vector2.zero, new Vector2(140f, 60f), Cream, TextAlignmentOptions.Center, true);
+        MakeText(h, "High", "높음", 30f, new Vector2(-168f, 244f), new Vector2(160f, 44f), Cream, TextAlignmentOptions.Center, true);
+        MakeText(h, "Low", "낮음", 30f, new Vector2(-168f, -232f), new Vector2(160f, 44f), Cream, TextAlignmentOptions.Center, true);
+
+        // ── 하단 줄 (나무판 아래 어두운 테두리): 구간 유지 글자 + 10칸 게이지 ──
+        // 글자(오른쪽 정렬, 끝 x = -90) + 게이지(-60 ~ 410)를 한 덩어리로 화면 가운데에
+        TextMeshProUGUI progress = MakeText(p, "ProgressText", "구간 유지 00 / 10초", 30f, new Vector2(-280f, -478f), new Vector2(380f, 50f), Cream, TextAlignmentOptions.Right, true);
+        Image holdGauge = MakeSegmentGauge(p, "HoldGauge", new Vector2(175f, -478f), 470f);
+        TextMeshProUGUI outTime = MakeText(p, "OutTimeText", "", 26f, new Vector2(460f, -478f), new Vector2(760f, 44f), Cream, TextAlignmentOptions.Left, true);
+        outTime.gameObject.SetActive(false); // "이탈 n초 · 2초 넘게 벗어나면 야유" 보조 글자는 숨김 (켜면 이 자리에 보임)
+
+        TextMeshProUGUI result = MakeText(p, "ResultText", "", 56f, new Vector2(0f, -375f), new Vector2(1200f, 90f), WoodAccent, TextAlignmentOptions.Center, true);
+        ApplyOutline(result, Color.white, 1f);
 
         // 관객 반응 팝업 (우측 상단)
         Image popup = Box(p, "AudiencePopupBox", new Vector2(700f, 470f), new Vector2(420f, 70f), Green);
@@ -82,19 +108,26 @@ public static class BoilMinigameSceneBuilder
         var gameObject = new GameObject("BoilMinigame");
         var minigame = gameObject.AddComponent<BoilMinigame>();
         var so = new SerializedObject(minigame);
-        Link(so, "temperatureBar", bar.rectTransform);
+        Link(so, "temperatureBar", bar);
         Link(so, "zone", zone.rectTransform);
         Link(so, "zoneImage", zone);
         Link(so, "marker", marker.rectTransform);
+        if (target != null)
+        {
+            // 초록 그림을 그대로 쓰고, 구간을 벗어나면 어둡게
+            so.FindProperty("zoneInColor").colorValue = Color.white;
+            so.FindProperty("zoneOutColor").colorValue = new Color(0.55f, 0.55f, 0.55f);
+        }
         Link(so, "pot", pot.rectTransform);
         Link(so, "potImage", pot);
-        // 구간 유지 10초 = 게이지 10칸 (냄비 아래). 게이지가 생기면 "구간 유지 n / 10초" 글자는 숨긴다
-        Image holdGauge = MakeSegmentGauge(p, "HoldGauge", new Vector2(-235f, -280f), 470f);
-        if (holdGauge != null)
-        {
-            Link(so, "holdGaugeFill", holdGauge);
-            progress.gameObject.SetActive(false);
-        }
+        Link(so, "knob", knob.rectTransform);
+        Link(so, "keyA.image", keyAImage);
+        Link(so, "keyA.label", keyALabel);
+        Link(so, "keyD.image", keyDImage);
+        Link(so, "keyD.label", keyDLabel);
+        Link(so, "keyNormalSprite", keyNormal);
+        Link(so, "keyPressedSprite", keyPressed);
+        if (holdGauge != null) Link(so, "holdGaugeFill", holdGauge);
         SerializedProperty looks = so.FindProperty("potLooks");
         looks.arraySize = 0;
         AddPotLook(looks, Ingredient.SpaghettiNoodle, pasta);
@@ -111,7 +144,15 @@ public static class BoilMinigameSceneBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
 
         EndScene(scene, ScenePath, gameObject,
-            $"[삶기 미니게임] {ScenePath} 생성 완료. 재생 후 A/D로 온도를 조절해 보세요.");
+            $"[삶기 미니게임] {ScenePath} 생성 완료. 재생 후 A/D로 불을 조절해 보세요.");
+    }
+
+    /// <summary>키캡 그림 + 글자 (글자는 키캡 윗면 = 가운데보다 7px 위)</summary>
+    private static void KeyCap(Transform parent, string name, string key, Vector2 position, Sprite normal, out Image image, out RectTransform label)
+    {
+        image = SpriteBox(parent, name, position, normal, new Vector2(120f, 100f));
+        TextMeshProUGUI text = MakeText(image.transform, "Label", key, 44f, new Vector2(0f, 7f), new Vector2(100f, 70f), Ink, TextAlignmentOptions.Center, true);
+        label = text.rectTransform;
     }
 
     /// <summary>potLooks 배열에 재료 하나 추가 (frames = 보글보글1, 보글보글2, 넘침). 그림이 없으면 건너뜀</summary>

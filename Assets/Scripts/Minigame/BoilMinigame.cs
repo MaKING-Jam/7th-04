@@ -60,6 +60,7 @@ public class BoilMinigame : MonoBehaviour, IMinigame
     [SerializeField] private RectTransform pot;
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text instructionText;
+    [SerializeField] private string instructionMessage = "불을 조절해 주황색 선을 초록 구간 안에 맞춰요!";
     [SerializeField] private TMP_Text progressText;
     [SerializeField] private TMP_Text outTimeText;
     [SerializeField] private TMP_Text timerText;
@@ -69,6 +70,16 @@ public class BoilMinigame : MonoBehaviour, IMinigame
     [SerializeField] private AudiencePopup audiencePopup;
     [SerializeField] private Color zoneInColor = new Color(0.45f, 0.78f, 0.55f);
     [SerializeField] private Color zoneOutColor = new Color(0.85f, 0.85f, 0.82f);
+
+    [Header("불 조절 패널")]
+    [Tooltip("가스 손잡이. 온도가 낮으면 왼쪽(약불), 높으면 오른쪽(강불)으로 돌아간다")]
+    [SerializeField] private RectTransform knob;
+    [SerializeField] private float knobAngle = 60f;
+    [Tooltip("A(약불)·D(강불) 키캡. 누르고 있는 동안 눌린 그림")]
+    [SerializeField] private KeyCapView keyA = new KeyCapView();
+    [SerializeField] private KeyCapView keyD = new KeyCapView();
+    [SerializeField] private Sprite keyNormalSprite;
+    [SerializeField] private Sprite keyPressedSprite;
 
     [Header("구간 유지 게이지")]
     [Tooltip("10칸 게이지의 채움 이미지 (Image Type = Filled). 구간 유지 시간만큼 왼쪽부터 찬다")]
@@ -113,6 +124,26 @@ public class BoilMinigame : MonoBehaviour, IMinigame
         public Sprite overflow;
     }
 
+    /// <summary>키캡 그림 + 위 글자. 글자는 평소 7px 위, 눌리면 5px 아래 (키캡 그림의 윗면 위치)</summary>
+    [System.Serializable]
+    public class KeyCapView
+    {
+        public Image image;
+        public RectTransform label;
+
+        public void Show(bool pressed, Sprite normal, Sprite pressedSprite)
+        {
+            if (image != null)
+            {
+                Sprite target = pressed ? pressedSprite : normal;
+                if (target != null && image.sprite != target) image.sprite = target;
+            }
+            if (label != null) label.anchoredPosition = new Vector2(label.anchoredPosition.x, pressed ? -5f : 7f);
+        }
+    }
+
+    private bool hotterHeld;
+    private bool coolerHeld;
     private Ingredient ingredient;
     private PotLook potLook;
     private bool failedByOverflow;
@@ -160,7 +191,7 @@ public class BoilMinigame : MonoBehaviour, IMinigame
         resultBanner.Hide();
 
         SetText(titleText, TitleFor(ingredient));
-        SetText(instructionText, "떨어지지 말고 올라가세요!  [ A / D ]");
+        SetText(instructionText, instructionMessage);
         SetText(resultText, "");
         if (audiencePopup != null) audiencePopup.RefreshPerformance();
         RefreshUI();
@@ -203,6 +234,8 @@ public class BoilMinigame : MonoBehaviour, IMinigame
             hotter = GameInput.GetKey(KeyCode.D, KeyCode.UpArrow);
             cooler = GameInput.GetKey(KeyCode.A, KeyCode.DownArrow);
         }
+        hotterHeld = hotter;
+        coolerHeld = cooler;
 
         // 반대 방향으로 움직이는 중이면 brakeMultiplier만큼 세게 → 방향 전환이 빠르다
         if (hotter && !cooler) velocity += heatAcceleration * (velocity < 0f ? brakeMultiplier : 1f) * dt;
@@ -340,6 +373,10 @@ public class BoilMinigame : MonoBehaviour, IMinigame
             pot.anchoredPosition = potOrigin + new Vector2(0f, bob);
         }
         RefreshPotSprite(inZone);
+
+        if (knob != null) knob.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(knobAngle, -knobAngle, temperature));
+        keyA.Show(playing && coolerHeld, keyNormalSprite, keyPressedSprite);
+        keyD.Show(playing && hotterHeld, keyNormalSprite, keyPressedSprite);
 
         if (holdGaugeFill != null) holdGaugeFill.fillAmount = Mathf.Clamp01(holdSeconds / requiredHoldSeconds);
         SetText(progressText, $"구간 유지 {Mathf.FloorToInt(Mathf.Min(holdSeconds, requiredHoldSeconds)):00} / {requiredHoldSeconds:0}초");
