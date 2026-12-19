@@ -118,7 +118,7 @@ public class EvaluationManager : MonoBehaviour
     private void Update()
     {
         if (finished) return;
-        if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space))
+        if (Input.GetMouseButtonDown(0) || GameInput.GetKeyDown(KeyCode.Space))
         {
             skipRequested = true;
         }
