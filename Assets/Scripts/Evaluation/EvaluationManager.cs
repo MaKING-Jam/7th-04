@@ -259,7 +259,7 @@ public class EvaluationManager : MonoBehaviour
         // 3. 관객 반응 (최종 점수 기준)
         if (r.CrowdCheers)
         {
-            SetText(crowdText, $"<color=#{Hex(positiveColor)}>관객 반응: 환호와 박수 짝짝짝!</color>");
+            SetText(crowdText, $"<color=#{Hex(positiveColor)}>관객 반응: 환호와 박수!</color>");
             SetActive(applauseEffect, true);
             PlayClip(applauseClip);
         }
@@ -412,11 +412,24 @@ public class EvaluationManager : MonoBehaviour
             }
         }
 
+        if (r.MysteryDish && dishImage != null && timeUpDishSprite != null)
+        {
+            // 정체불명의 요리: 망한 요리 그림
+            dishImage.sprite = timeUpDishSprite;
+            dishImage.color = Color.white;
+            dishImage.preserveAspect = true;
+        }
+
         string stars = new string('★', r.DishQuality) + new string('☆', 3 - r.DishQuality);
         string dishName = r.MadeRecipe?.Name ?? r.MadeDish.ToKorean();
         string line = $"{dishName} · 퀄리티 {stars}";
         if (r.MadeDish != r.TargetDish) line += $"\n(주제: {r.TargetDish.ToKorean()})";
         if (r.ExactRecipe) line += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";
+        if (r.WrongIngredients.Count > 0)
+        {
+            string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
+            line += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
+        }
         SetText(dishText, line);
     }
 
