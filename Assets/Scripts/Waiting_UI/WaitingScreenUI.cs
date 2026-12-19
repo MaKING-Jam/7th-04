@@ -34,7 +34,7 @@ public class WaitingScreenUI : MonoBehaviour
     [Header("¿Ãµø")]
     public Button rerollThemeButton;
     public Button startGameButton;
-    public string firstMinigameSceneName = "03-3_Frying";
+    public string firstMinigameSceneName = "02_Lobby";
 
     private void Start()
     {
