@@ -33,7 +33,18 @@ public static class DemoRecordMenu
     [MenuItem("Tools/요리왕/볶기 미니게임 데모 녹화")]
     public static void RecordStirFry() => Record(GameScenes.StirFryMinigame, "stirfry_demo", "볶기 미니게임 씬 만들기");
 
-    private static void Record(string sceneName, string folderName, string builderMenu)
+    /// <summary>
+    /// 전역 7분 타이머가 몇 초만 남은 상태로 튀기기 미니게임을 시작 → 시간 종료 → 평가 화면 0점까지 녹화.
+    /// 결과: Recordings/timeup_demo/frame_*.jpg
+    /// </summary>
+    [MenuItem("Tools/요리왕/시간 초과 데모 녹화")]
+    public static void RecordTimeUp()
+    {
+        GlobalTimeUp.RequestDemoTimer(3.5f);
+        Record("03-3_Frying", "timeup_demo", "튀기기 씬", untilEvaluation: true);
+    }
+
+    private static void Record(string sceneName, string folderName, string builderMenu, bool untilEvaluation = false)
     {
         string scenePath = "Assets/Scenes/" + sceneName + ".unity";
         if (!File.Exists(scenePath))
@@ -49,7 +60,7 @@ public static class DemoRecordMenu
         {
             foreach (string file in Directory.GetFiles(folder, "*.jpg")) File.Delete(file);
         }
-        DemoRecorder.Request(folder);
+        DemoRecorder.Request(folder, untilEvaluation);
 
         EditorWindow gameView = GetGameView();
         if (gameView != null)

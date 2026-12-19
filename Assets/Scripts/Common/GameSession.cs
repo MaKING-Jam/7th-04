@@ -66,6 +66,23 @@ public static class GameSession
 
     public static bool IsTimeUp => RemainingTimeSeconds <= 0f;
 
+    /// <summary>
+    /// 전역 제한 시간(7분)이 끝나 요리를 마치지 못한 판인지.
+    /// true면 남은 미니게임은 모두 취소되고, 평가 화면은 0점으로 처리한다 (GlobalTimeUp이 켠다)
+    /// </summary>
+    public static bool TimedOut { get; private set; }
+
+    /// <summary>제한 시간 종료: 남은 시간을 0으로 만들고 이번 판을 시간 초과로 표시</summary>
+    public static void MarkTimedOut()
+    {
+        TimedOut = true;
+        RemainingTimeSeconds = 0f;
+        CurrentIngredient = null;
+    }
+
+    /// <summary>새 타이머가 시작될 때 지난 판의 시간 초과 표시를 지운다</summary>
+    public static void ClearTimedOut() => TimedOut = false;
+
     /// <summary>전체 타이머를 흘린다. 요리 화면·미니게임 중 한 곳에서만 매 프레임 호출할 것</summary>
     public static void TickTimer(float deltaSeconds)
     {
@@ -73,7 +90,7 @@ public static class GameSession
     }
 
     /// <summary>대기 화면을 거쳐 재료가 정해졌는지</summary>
-    public static bool HasData => TargetDish != Dish.None || SelectedIngredients.Count > 0;
+    public static bool HasData => TimedOut || TargetDish != Dish.None || SelectedIngredients.Count > 0;
 
     /// <summary>새 판 시작: 난이도만 남기고 모두 비운다</summary>
     public static void StartNewRound(Difficulty difficulty)
@@ -89,6 +106,7 @@ public static class GameSession
         BooCount = 0;
         RemainingTimeSeconds = TotalTimeSeconds;
         CurrentIngredient = null;
+        TimedOut = false;
     }
 
     /// <summary>관객 박수: 퍼포먼스 점수 +points</summary>
