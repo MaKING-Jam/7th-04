@@ -22,11 +22,6 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private Image leftChefImage;
     [SerializeField] private Image rightChefImage;
 
-    [Header("난이도 선택")]
-    [SerializeField] private Button easyButton;
-    [SerializeField] private Button normalButton;
-    [SerializeField] private Button hardButton;
-
     [Header("상단 주제 & 레시피북")]
     [SerializeField] private TextMeshProUGUI themeText;
     [SerializeField] private TextMeshProUGUI difficultyText;
@@ -117,10 +112,6 @@ public class WaitingScreenManager : MonoBehaviour
 
     private void BindEvents()
     {
-        easyButton?.onClick.AddListener(() => SelectDifficulty(Difficulty.Easy));
-        normalButton?.onClick.AddListener(() => SelectDifficulty(Difficulty.Normal));
-        hardButton?.onClick.AddListener(() => SelectDifficulty(Difficulty.Hard));
-
         recipeBookButton?.onClick.AddListener(() => recipeBookPopup?.Open());
         startCookingButton?.onClick.AddListener(OnStartCookingClicked);
 
@@ -128,16 +119,6 @@ public class WaitingScreenManager : MonoBehaviour
         stirFryToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.StirFry, stirFrySceneName));
         deepFryToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.DeepFry, deepFrySceneName));
         boilToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.Boil, boilSceneName));
-    }
-
-    private void SelectDifficulty(Difficulty difficulty)
-    {
-        GameSession.StartNewRound(difficulty);
-        GameSession.SetupTheme();
-        selectedIngredient = null;
-        SetNotice($"난이도 '{difficulty.ToKorean()}'로 새 주제가 설정되었습니다.");
-        RefreshAll();
-        recipeBookPopup?.Refresh();
     }
 
     private void InitIngredientShelf()
@@ -159,7 +140,6 @@ public class WaitingScreenManager : MonoBehaviour
     private void RefreshAll()
     {
         RefreshHeader();
-        RefreshDifficultyButtons();
         RefreshSelectionUI();
     }
 
@@ -175,21 +155,6 @@ public class WaitingScreenManager : MonoBehaviour
 
         if (difficultyText != null)
             difficultyText.text = $"난이도: {GameSession.Difficulty.ToKorean()}";
-    }
-
-    private void RefreshDifficultyButtons()
-    {
-        SetButtonSelected(easyButton, GameSession.Difficulty == Difficulty.Easy);
-        SetButtonSelected(normalButton, GameSession.Difficulty == Difficulty.Normal);
-        SetButtonSelected(hardButton, GameSession.Difficulty == Difficulty.Hard);
-    }
-
-    private static void SetButtonSelected(Button btn, bool active)
-    {
-        if (btn == null) return;
-        var img = btn.GetComponent<Image>();
-        if (img != null)
-            img.color = active ? new Color(1f, 0.78f, 0.25f) : new Color(0.55f, 0.45f, 0.38f);
     }
 
     private void ClearSessionSelection()
