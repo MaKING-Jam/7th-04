@@ -12,7 +12,7 @@ using UnityEngine.UI;
 /// - 전체 타이머는 계속 흐르고, 0이 되면 실패로 끝난다
 /// 끝나면 결과를 GameSession에 기록하고 요리 화면으로 돌아간다.
 /// </summary>
-public class BoilMinigame : MonoBehaviour
+public class BoilMinigame : MonoBehaviour, IMinigame
 {
     [System.Serializable]
     public class DifficultyTuning
@@ -84,8 +84,6 @@ public class BoilMinigame : MonoBehaviour
     [Tooltip("자동 플레이 중 일부러 손을 떼는 구간(초). 야유 연출을 보여 주기 위함. (0,0)이면 실수 없음")]
     [SerializeField] private Vector2 autoPlayMistakeWindow = new Vector2(6.5f, 10f);
 
-    /// <summary>데모 녹화 메뉴가 켜는 자동 플레이 스위치</summary>
-    public static bool ForceAutoPlay;
 
     private Ingredient ingredient;
     private DifficultyTuning tuning;
@@ -163,7 +161,7 @@ public class BoilMinigame : MonoBehaviour
     private void StepHeat(float dt)
     {
         bool hotter, cooler;
-        if (autoPlay || ForceAutoPlay)
+        if (autoPlay || DemoMode.AutoPlay)
         {
             AutoPilot(out hotter, out cooler);
         }
