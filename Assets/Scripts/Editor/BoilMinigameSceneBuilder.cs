@@ -45,7 +45,8 @@ public static class BoilMinigameSceneBuilder
         if (pasta[0] != null)
         {
             ApplySprite(pot, pasta[0]);
-            pot.rectTransform.sizeDelta = new Vector2(580f, 385f); // 그림 비율 그대로 1.3배 (나무판 영역 안)
+            pot.rectTransform.sizeDelta = new Vector2(690f, 458f); // 그림 비율 그대로 약 1.55배 (나무판 영역 높이 476 안)
+            pot.rectTransform.anchoredPosition = new Vector2(-235f, 0f); // 커진 만큼 온도 막대와 안 겹치게
             pot.raycastTarget = false;
         }
 

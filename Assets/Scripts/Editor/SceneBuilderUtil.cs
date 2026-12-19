@@ -109,6 +109,7 @@ public static class SceneBuilderUtil
         {
             instruction.rectTransform.anchoredPosition = new Vector2(0f, 320f);
             instruction.color = WoodAccent;
+            ApplyOutline(instruction, Color.white, 1f); // 나무결 위에서도 읽히게 제목과 같은 흰 테두리
         }
         if (subText != null) subText.color = WoodInk;
         if (result != null)
