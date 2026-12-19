@@ -37,7 +37,7 @@ public static class RecipeBook
                 new Step(Ingredient.Meat, MinigameType.StirFry),
                 new Step(Ingredient.Tomato, MinigameType.Cut),
                 new Step(Ingredient.Lettuce, MinigameType.Cut),
-                new Step(Ingredient.Mushroom, MinigameType.Cut),
+                new Step(Ingredient.Bun, MinigameType.Cut),
                 new Step(Ingredient.Shrimp, MinigameType.DeepFry),
             }
         },
@@ -47,7 +47,7 @@ public static class RecipeBook
             {
                 new Step(Ingredient.SpaghettiNoodle, MinigameType.Boil),
                 new Step(Ingredient.Tomato, MinigameType.Cut),
-                new Step(Ingredient.Mushroom, MinigameType.Cut),
+                new Step(Ingredient.Bun, MinigameType.Cut),
                 new Step(Ingredient.Fish, MinigameType.Cut),
                 new Step(Ingredient.Shrimp, MinigameType.Cut),
                 new Step(Ingredient.TomatoSauce, MinigameType.StirFry),
