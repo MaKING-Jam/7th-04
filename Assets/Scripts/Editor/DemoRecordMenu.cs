@@ -37,6 +37,17 @@ public static class DemoRecordMenu
     /// 전역 7분 타이머가 몇 초만 남은 상태로 튀기기 미니게임을 시작 → 시간 종료 → 평가 화면 0점까지 녹화.
     /// 결과: Recordings/timeup_demo/frame_*.jpg
     /// </summary>
+    /// <summary>
+    /// 시작 화면부터 결과 발표까지 전체 흐름을 자동으로 눌러 가며 녹화 (FlowDemoDriver).
+    /// 결과: Recordings/flow_demo/frame_*.jpg
+    /// </summary>
+    [MenuItem("Tools/요리왕/전체 흐름 데모 녹화")]
+    public static void RecordFullFlow()
+    {
+        FlowDemoDriver.Request();
+        Record(GameScenes.Start, "flow_demo", "시작 화면", untilEvaluation: true);
+    }
+
     [MenuItem("Tools/요리왕/시간 초과 데모 녹화")]
     public static void RecordTimeUp()
     {

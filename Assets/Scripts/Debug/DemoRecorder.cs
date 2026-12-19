@@ -66,7 +66,7 @@ public class DemoRecorder : MonoBehaviour
             {
                 EvaluationManager evaluation = FindObjectOfType<EvaluationManager>();
                 if (evaluation != null && evaluation.IsFinished && finishedAt < 0f) finishedAt = t;
-                if (t >= maxSeconds * 2f || (finishedAt >= 0f && t - finishedAt >= secondsAfterFinish + 1f)) break;
+                if (t >= 240f || (finishedAt >= 0f && t - finishedAt >= secondsAfterFinish + 1f)) break; // 씬을 넘나드는 데모는 최대 4분
                 continue;
             }
             if (minigame != null && minigame.IsFinished && finishedAt < 0f) finishedAt = t;

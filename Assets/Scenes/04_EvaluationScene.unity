@@ -1909,7 +1909,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   scoreSettings:
     correctIngredientPoints: 10
-    wrongIngredientPenalty: 5
+    wrongIngredientPenalty: 10
     dishMatchBonus: 20
     exactRecipeBonus: 15
     minigameSuccessPoints: 8
