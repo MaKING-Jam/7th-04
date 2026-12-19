@@ -17,10 +17,11 @@ public static class CutMinigameSceneBuilder
     [MenuItem("Tools/요리왕/자르기 미니게임 씬 만들기")]
     public static void Build()
     {
+        Sprite background = LoadSprite(SpriteFolder + "minigame/cut_background.png"); // 없으면 단색 배경
         Transform root = BeginScene(ScenePath, "자르기 미니게임", out Scene scene);
         if (root == null) return;
 
-        GameObject panel = Panel(root, "CutPanel", Background);
+        GameObject panel = Panel(root, "CutPanel", Background, background);
         Transform p = panel.transform;
 
         // 상단 정보
@@ -34,8 +35,10 @@ public static class CutMinigameSceneBuilder
 
         // 도마 (미니게임 영역)
         Image board = Box(p, "Board", new Vector2(0f, 15f), new Vector2(1198f, 476f), Placeholder, Muted);
+        if (background != null) HideBox(board); // 배경 그림의 나무판/도마가 영역 역할 (위치·크기는 판정용으로 유지)
         Transform b = board.transform;
-        MakeText(b, "BoardLabel", "도마 위 재료 · 점선 = 잘라야 할 위치", 22f, new Vector2(-380f, 210f), new Vector2(420f, 36f), Muted, TextAlignmentOptions.Left);
+        TextMeshProUGUI boardLabel = MakeText(b, "BoardLabel", "도마 위 재료 · 점선 = 잘라야 할 위치", 22f, new Vector2(-380f, 210f), new Vector2(420f, 36f), Muted, TextAlignmentOptions.Left);
+        if (background != null) boardLabel.gameObject.SetActive(false); // 피그마 설명용 글자라 실제 화면에선 숨김
 
         Image ingredient = Box(b, "Ingredient", new Vector2(0f, -1f), new Vector2(540f, 300f), Color.white);
         ingredient.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
@@ -61,6 +64,8 @@ public static class CutMinigameSceneBuilder
         TextMeshProUGUI progress = MakeText(p, "ProgressText", "", 34f, new Vector2(-300f, -276f), new Vector2(600f, 50f), Ink, TextAlignmentOptions.Left, true);
         TextMeshProUGUI mistakes = MakeText(p, "MistakeText", "", 22f, new Vector2(-300f, -317f), new Vector2(600f, 36f), Muted, TextAlignmentOptions.Left);
         TextMeshProUGUI result = MakeText(p, "ResultText", "", 48f, new Vector2(0f, -420f), new Vector2(1200f, 80f), Orange, TextAlignmentOptions.Center, true);
+
+        if (background != null) FitTextsOnWood(title, instruction, mistakes, result);
 
         // 관객 반응 팝업 (우측 상단)
         Image popup = Box(p, "AudiencePopupBox", new Vector2(700f, 470f), new Vector2(420f, 70f), Green);
@@ -91,6 +96,7 @@ public static class CutMinigameSceneBuilder
         Link(so, "timerText", timer);
         Link(so, "resultText", result);
         Link(so, "audiencePopup", audiencePopup);
+        if (background != null) so.FindProperty("trailColor").colorValue = Color.white; // 주황 칼 자국은 나무 도마에 묻혀서 흰색으로
         so.ApplyModifiedPropertiesWithoutUndo();
 
         EndScene(scene, ScenePath, managerObject,

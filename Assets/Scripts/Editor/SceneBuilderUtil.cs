@@ -20,6 +20,118 @@ public static class SceneBuilderUtil
     public static readonly Color LightBlue = new Color(0.88f, 0.93f, 1f);
     public static readonly Color Blue = new Color(0.4f, 0.55f, 0.85f);
 
+    /// <summary>디자인 에셋 폴더 (Assets/sprites/...)</summary>
+    public const string SpriteFolder = "Assets/sprites/";
+
+    /// <summary>
+    /// 스프라이트 불러오기. 처음 가져온 이미지는 Sprite·밉맵 끔·무압축으로 바꿔 다시 가져온다 (도트 그림이 흐려지지 않게).
+    /// 파일이 없으면 null을 돌려주고, 그 자리는 회색 자리표시로 남는다.
+    /// </summary>
+    public static Sprite LoadSprite(string path)
+    {
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null)
+        {
+            Debug.LogWarning($"[씬 생성] {path} 이미지가 없어 자리표시로 둡니다.");
+            return null;
+        }
+        if (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single
+            || importer.mipmapEnabled || importer.textureCompression != TextureImporterCompression.Uncompressed)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.maxTextureSize = 2048;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
+    /// <summary>화면 전체 패널. 배경 이미지가 있으면 그걸 깔고, 없으면 단색</summary>
+    public static GameObject Panel(Transform parent, string name, Color color, Sprite background)
+    {
+        GameObject go = Panel(parent, name, color);
+        if (background != null)
+        {
+            var image = go.GetComponent<Image>();
+            image.sprite = background;
+            image.color = Color.white;
+        }
+        return go;
+    }
+
+    /// <summary>자리표시 상자에 실제 그림을 넣는다 (테두리와 "Placeholder" 글자는 지움). sprite가 null이면 그대로 둔다</summary>
+    public static void ApplySprite(Image image, Sprite sprite, bool preserveAspect = true)
+    {
+        if (image == null || sprite == null) return;
+        image.sprite = sprite;
+        image.color = Color.white;
+        image.preserveAspect = preserveAspect;
+        var outline = image.GetComponent<Outline>();
+        if (outline != null) Object.DestroyImmediate(outline);
+        for (int i = image.transform.childCount - 1; i >= 0; i--)
+        {
+            Transform child = image.transform.GetChild(i);
+            if (child.name == "Placeholder") Object.DestroyImmediate(child.gameObject);
+        }
+    }
+
+    /// <summary>배경 그림이 영역을 대신할 때 회색 상자를 투명하게 (위치·크기는 판정용으로 그대로 둠)</summary>
+    public static void HideBox(Image image)
+    {
+        if (image == null) return;
+        image.color = new Color(1f, 1f, 1f, 0f);
+        var outline = image.GetComponent<Outline>();
+        if (outline != null) Object.DestroyImmediate(outline);
+    }
+
+    public static readonly Color WoodInk = new Color(0.36f, 0.12f, 0.05f);    // 나무판 위 보조 글자
+    public static readonly Color WoodAccent = new Color(0.72f, 0.12f, 0.08f); // 나무판 위 강조 글자 (주황 대신)
+
+    /// <summary>
+    /// 미니게임 나무판 배경 위로 글자 자리·색을 맞춘다.
+    /// 배경 그림의 판 윗선이 화면 위에서 약 150px, 아랫선이 약 950px이라 제목·결과를 판 안쪽으로 옮기고,
+    /// 주황·회색 글자는 나무색에 묻혀서 진한 갈색·빨강으로 바꾼다.
+    /// </summary>
+    public static void FitTextsOnWood(TMP_Text title, TMP_Text instruction, TMP_Text subText, TMP_Text result)
+    {
+        if (title != null) title.rectTransform.anchoredPosition = new Vector2(0f, 340f);
+        if (instruction != null)
+        {
+            instruction.rectTransform.anchoredPosition = new Vector2(0f, 272f);
+            instruction.color = WoodAccent;
+        }
+        if (subText != null) subText.color = WoodInk;
+        if (result != null)
+        {
+            result.rectTransform.anchoredPosition = new Vector2(0f, -375f);
+            result.color = WoodAccent;
+        }
+    }
+
+    /// <summary>그림 버튼. 누르면 pressed 그림으로 바뀐다. 그림이 없으면 단색 버튼</summary>
+    public static Button SpriteButton(Transform parent, string name, string label, Vector2 position, Vector2 size,
+        Sprite normal, Sprite pressed, Color fallbackBackground, Color labelColor, Color? fallbackOutline = null)
+    {
+        Button button = MakeButton(parent, name, label, position, size, fallbackBackground, labelColor, fallbackOutline);
+        if (normal == null) return button;
+
+        ApplySprite((Image)button.targetGraphic, normal, false);
+        if (pressed != null)
+        {
+            button.transition = Selectable.Transition.SpriteSwap;
+            SpriteState state = button.spriteState;
+            state.pressedSprite = pressed;
+            button.spriteState = state;
+        }
+        // 버튼 그림 아래쪽은 두께라서 글자를 윗면 가운데로 살짝 올린다
+        var labelRect = (RectTransform)button.transform.Find("Label");
+        if (labelRect != null) labelRect.anchoredPosition = new Vector2(0f, size.y * 0.07f);
+        return button;
+    }
+
     /// <summary>저장 확인 → 덮어쓰기 확인 → 빈 씬 + 카메라 + 이벤트시스템 + 캔버스. 취소하면 null</summary>
     public static Transform BeginScene(string scenePath, string title, out Scene scene)
     {

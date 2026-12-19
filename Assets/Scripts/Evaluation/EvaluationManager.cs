@@ -44,6 +44,10 @@ public class EvaluationManager : MonoBehaviour
     [SerializeField] private Sprite judgeIdleSprite;
     [SerializeField] private Sprite judgeHappySprite;
     [SerializeField] private Sprite judgeCoughSprite;
+    [Tooltip("평가 화면 승패 발표: 내가 이겼을 때 (깃발이 왼쪽 내 요리 쪽)")]
+    [SerializeField] private Sprite judgeWinSprite;
+    [Tooltip("평가 화면 승패 발표: 라이벌이 이겼을 때 (깃발이 오른쪽)")]
+    [SerializeField] private Sprite judgeLoseSprite;
     [SerializeField] private TMP_Text cutsceneTitleText;
     [SerializeField] private TMP_Text judgeLineText;
     [SerializeField] private string tastingTitle = "심사위원 시식 중…";
@@ -203,8 +207,14 @@ public class EvaluationManager : MonoBehaviour
         }
         yield return Wait(rowInterval);
 
-        // 4. 라이벌 비교
+        // 4. 라이벌 비교 → 승패가 나오는 순간 심사위원이 깃발을 든다
         yield return CountUpRival(r);
+        Sprite verdictSprite = r.Win ? judgeWinSprite : judgeLoseSprite;
+        if (verdictSprite != null)
+        {
+            SetSprite(resultJudgeImage, verdictSprite);
+            if (resultJudgeImage != null && !skipRequested) StartCoroutine(Pop(resultJudgeImage.rectTransform, 0.25f));
+        }
         yield return Wait(rowInterval);
 
         // 5. 버튼
@@ -287,6 +297,19 @@ public class EvaluationManager : MonoBehaviour
             t += Time.deltaTime;
             yield return null;
         }
+    }
+
+    private IEnumerator Pop(RectTransform target, float duration)
+    {
+        float t = 0f;
+        while (t < duration)
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / duration);
+            target.localScale = Vector3.one * (1f + 0.15f * Mathf.Sin(k * Mathf.PI));
+            yield return null;
+        }
+        target.localScale = Vector3.one;
     }
 
     private IEnumerator Shake(RectTransform target, float duration, float strength)
