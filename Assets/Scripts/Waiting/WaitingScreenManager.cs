@@ -51,6 +51,11 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private Sprite boilToolClickedSprite;
     [SerializeField, Min(0f)] private float toolClickPreviewSeconds = 0.25f;
 
+    [Header("하단 접시 이미지")]
+    [SerializeField] private Image plateImage;
+    [SerializeField] private Sprite plateBeforeCookingSprite;
+    [SerializeField] private Sprite plateAfterCookingSprite;
+
     [Header("하단 선택 상태 & 요리 제출")]
     [SerializeField] private TextMeshProUGUI selectedSummaryText;
     [SerializeField] private TextMeshProUGUI noticeText;
@@ -143,6 +148,7 @@ public class WaitingScreenManager : MonoBehaviour
         BindEvents();
         InitIngredientShelf();
         RefreshAll();
+        RefreshPlateSprite();
     }
 
     private void Update()
@@ -251,6 +257,17 @@ public class WaitingScreenManager : MonoBehaviour
     {
         RefreshHeader();
         RefreshSelectionUI();
+    }
+
+    private void RefreshPlateSprite()
+    {
+        if (plateImage == null) return;
+
+        bool hasCooked = GameSession.MinigameResults.Count > 0;
+
+        plateImage.sprite = hasCooked
+            ? plateAfterCookingSprite
+            : plateBeforeCookingSprite;
     }
 
     private void RefreshHeader()
