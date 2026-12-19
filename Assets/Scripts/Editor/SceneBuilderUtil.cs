@@ -140,7 +140,7 @@ public static class SceneBuilderUtil
     /// </summary>
     public static void ApplyOutline(TMP_Text text, Color color, float thickness)
     {
-        TMP_FontAsset font = text.font != null ? text.font : TMP_Settings.defaultFontAsset;
+        TMP_FontAsset font = text.font != null ? text.font : DefaultFont;
         if (font == null || font.material == null) return;
 
         if ((text.fontStyle & FontStyles.Bold) != 0)
@@ -289,6 +289,45 @@ public static class SceneBuilderUtil
         return image;
     }
 
+    /// <summary>
+    /// 우측 상단 관객 반응 팝업 (환호/야유 그림 + 점수). 그림이 없으면 예전처럼 초록/빨강 상자 + 문구.
+    /// performance에는 퍼포먼스 점수 글자를 넘긴다 (팝업이 뜰 때 같이 갱신).
+    /// </summary>
+    public static AudiencePopup MakeAudiencePopup(Transform parent, TMP_Text performance)
+    {
+        Sprite cheer = LoadSprite(SpriteFolder + "minigame/audience_cheer.png");
+        Sprite boo = LoadSprite(SpriteFolder + "minigame/audience_boo.png");
+        bool art = cheer != null && boo != null;
+
+        Image box = art
+            ? Box(parent, "AudiencePopupBox", new Vector2(720f, 395f), new Vector2(440f, 220f), Color.white)
+            : Box(parent, "AudiencePopupBox", new Vector2(700f, 470f), new Vector2(420f, 70f), Green);
+        box.raycastTarget = false;
+        if (art)
+        {
+            box.sprite = cheer;
+            box.preserveAspect = true;
+        }
+        // 그림이면 점수만 크게 (왼쪽 아래 뾰족한 말풍선 자리), 아니면 상자 가운데 문구
+        TextMeshProUGUI message = art
+            ? MakeText(box.transform, "Message", "", 56f, new Vector2(-150f, -62f), new Vector2(170f, 80f), Color.white, TextAlignmentOptions.Center, true)
+            : MakeText(box.transform, "Message", "", 30f, Vector2.zero, new Vector2(400f, 60f), Color.white, TextAlignmentOptions.Center, true);
+        if (art) ApplyOutline(message, new Color(0.25f, 0.05f, 0.05f), 1f);
+        box.transform.SetAsLastSibling();
+
+        var popupObject = new GameObject("AudiencePopup");
+        var popup = popupObject.AddComponent<AudiencePopup>();
+        var so = new SerializedObject(popup);
+        Link(so, "popupRoot", box.gameObject);
+        Link(so, "background", box);
+        Link(so, "messageText", message);
+        Link(so, "performanceText", performance);
+        Link(so, "applauseSprite", cheer);
+        Link(so, "booSprite", boo);
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return popup;
+    }
+
     /// <summary>그림 버튼. 누르면 pressed 그림으로 바뀐다. 그림이 없으면 단색 버튼</summary>
     public static Button SpriteButton(Transform parent, string name, string label, Vector2 position, Vector2 size,
         Sprite normal, Sprite pressed, Color fallbackBackground, Color labelColor, Color? fallbackOutline = null)
@@ -387,12 +426,27 @@ public static class SceneBuilderUtil
         return image;
     }
 
+    /// <summary>
+    /// 씬에 넣는 글자의 기본 폰트 (갈무리). TMP 기본 폰트 설정에 기대지 않고 파일에서 직접 불러온다 —
+    /// 폰트 파일이 한 번 깨졌다 고쳐지면 에디터가 기본 폰트 설정을 잃어 LiberationSans(한글 없음)로 만들어지는 일을 막는다.
+    /// </summary>
+    public static TMP_FontAsset DefaultFont
+    {
+        get
+        {
+            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/Galmuri/Galmuri11 SDF.asset");
+            return font != null ? font : TMP_Settings.defaultFontAsset;
+        }
+    }
+
     public static TextMeshProUGUI MakeText(Transform parent, string name, string content, float fontSize, Vector2 position, Vector2 size,
         Color color, TextAlignmentOptions alignment = TextAlignmentOptions.Center, bool bold = false)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
         var text = go.AddComponent<TextMeshProUGUI>();
+        TMP_FontAsset font = DefaultFont;
+        if (font != null) text.font = font;
         text.text = content;
         text.fontSize = fontSize;
         text.alignment = alignment;

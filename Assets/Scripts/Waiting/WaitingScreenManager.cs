@@ -22,10 +22,11 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private Image leftChefImage;
     [SerializeField] private Image rightChefImage;
 
-    [Header("상단 주제 & 레시피북")]
+    [Header("상단 주제 & 타이머 & 레시피북")]
     [SerializeField] private TextMeshProUGUI themeText;
-    [SerializeField] private TextMeshProUGUI difficultyText;
     [SerializeField] private TextMeshProUGUI timerText;
+    [SerializeField] private Image timerBarFillImage;
+    [SerializeField] private float roundDurationSeconds = 300f; // 기본 5분
     [SerializeField] private Button recipeBookButton;
     [SerializeField] private RecipeBookPopup recipeBookPopup;
 
@@ -39,13 +40,13 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private Button deepFryToolButton;
     [SerializeField] private Button boilToolButton;
 
-    [Header("하단 선택 상태 & 요리 시작")]
+    [Header("하단 선택 상태 & 요리 제출")]
     [SerializeField] private TextMeshProUGUI selectedSummaryText;
     [SerializeField] private TextMeshProUGUI noticeText;
-    [SerializeField] private Button startCookingButton;
+    [SerializeField] private Button submitCookingButton;
 
     [Header("씬 이름 (Build Settings 등록)")]
-    [SerializeField] private string page3CookingSceneName = "03_Cooking";
+    [SerializeField] private string judgingSceneName = "04_Judging";
     [SerializeField] private string cutSceneName = "Minigame_Cut";
     [SerializeField] private string stirFrySceneName = "Minigame_StirFry";
     [SerializeField] private string deepFrySceneName = "Minigame_DeepFry";
@@ -68,6 +69,11 @@ public class WaitingScreenManager : MonoBehaviour
     private Dictionary<Ingredient, Sprite> spriteLookup;
     private Ingredient? selectedIngredient;
 
+    private float remainingTimeSeconds;
+    private float activeDurationSeconds;
+    private bool isTimerRunning;
+    private bool isSubmitted;
+
     private bool HasSingleSelection => selectedIngredient.HasValue;
 
     private void Start()
@@ -81,6 +87,8 @@ public class WaitingScreenManager : MonoBehaviour
         ClearSessionSelection();
         PendingMinigameType = null;
 
+        InitTimer(roundDurationSeconds);
+
         BuildSpriteLookup();
         recipeBookPopup?.SetIngredientSpriteMap(spriteLookup);
 
@@ -91,11 +99,49 @@ public class WaitingScreenManager : MonoBehaviour
 
     private void Update()
     {
-        if (timerText == null) return;
+        if (isTimerRunning && !isSubmitted)
+        {
+            remainingTimeSeconds = Mathf.Max(0f, remainingTimeSeconds - Time.deltaTime);
 
-        float remain = Mathf.Max(0f, GameSession.RemainingTimeSeconds);
-        int sec = Mathf.CeilToInt(remain);
-        timerText.text = $"{sec / 60:00}:{sec % 60:00}";
+            if (remainingTimeSeconds <= 0f)
+            {
+                isTimerRunning = false;
+                OnTimeExpired();
+            }
+        }
+
+        RefreshTimerUI();
+    }
+
+    private void InitTimer(float durationSeconds)
+    {
+        activeDurationSeconds = Mathf.Max(1f, durationSeconds);
+        remainingTimeSeconds = activeDurationSeconds;
+        isTimerRunning = true;
+        isSubmitted = false;
+        RefreshTimerUI();
+    }
+
+    private void RefreshTimerUI()
+    {
+        float remain = Mathf.Max(0f, remainingTimeSeconds);
+
+        if (timerText != null)
+        {
+            int sec = Mathf.CeilToInt(remain);
+            timerText.text = $"{sec / 60:00}:{sec % 60:00}";
+        }
+
+        if (timerBarFillImage != null)
+        {
+            timerBarFillImage.fillAmount = Mathf.Clamp01(remain / activeDurationSeconds);
+        }
+    }
+
+    private void OnTimeExpired()
+    {
+        SetNotice("시간이 종료되어 자동으로 심사로 넘어갑니다.");
+        SubmitAndMoveToJudging();
     }
 
     private void BuildSpriteLookup()
@@ -113,7 +159,7 @@ public class WaitingScreenManager : MonoBehaviour
     private void BindEvents()
     {
         recipeBookButton?.onClick.AddListener(() => recipeBookPopup?.Open());
-        startCookingButton?.onClick.AddListener(OnStartCookingClicked);
+        submitCookingButton?.onClick.AddListener(OnSubmitCookingClicked);
 
         cutToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.Cut, cutSceneName));
         stirFryToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.StirFry, stirFrySceneName));
@@ -152,9 +198,6 @@ public class WaitingScreenManager : MonoBehaviour
                 ? $"주제: {GameSession.TargetDish.ToKorean()}"
                 : $"주제: {hint}";
         }
-
-        if (difficultyText != null)
-            difficultyText.text = $"난이도: {GameSession.Difficulty.ToKorean()}";
     }
 
     private void ClearSessionSelection()
@@ -167,6 +210,8 @@ public class WaitingScreenManager : MonoBehaviour
 
     private void OnIngredientClicked(Ingredient ingredient)
     {
+        if (isSubmitted) return;
+
         if (selectedIngredient.HasValue && selectedIngredient.Value == ingredient)
         {
             GameSession.DeselectIngredient(ingredient);
@@ -186,6 +231,8 @@ public class WaitingScreenManager : MonoBehaviour
 
     private void OnToolClicked(MinigameType toolType, string sceneName)
     {
+        if (isSubmitted) return;
+
         if (!HasSingleSelection)
         {
             SetNotice("먼저 조리할 재료 1개를 선택하세요.");
@@ -196,16 +243,29 @@ public class WaitingScreenManager : MonoBehaviour
         LoadSceneSafe(sceneName);
     }
 
-    private void OnStartCookingClicked()
+    private void OnSubmitCookingClicked()
     {
+        if (isSubmitted) return;
+
         if (!HasSingleSelection)
         {
-            SetNotice("먼저 재료 1개를 선택해야 합니다.");
+            SetNotice("제출하기 전에 재료 1개를 선택해야 합니다.");
             return;
         }
 
+        SubmitAndMoveToJudging();
+    }
+
+    private void SubmitAndMoveToJudging()
+    {
+        isSubmitted = true;
+        isTimerRunning = false;
+
+        if (submitCookingButton != null)
+            submitCookingButton.interactable = false;
+
         PendingMinigameType = null;
-        LoadSceneSafe(page3CookingSceneName);
+        LoadSceneSafe(judgingSceneName);
     }
 
     private void RefreshSelectionUI()
@@ -227,8 +287,8 @@ public class WaitingScreenManager : MonoBehaviour
                 : "선택 재료 (0/1) · 1개 선택";
         }
 
-        if (startCookingButton != null)
-            startCookingButton.interactable = HasSingleSelection;
+        if (submitCookingButton != null)
+            submitCookingButton.interactable = !isSubmitted && HasSingleSelection;
     }
 
     private void SetNotice(string message)
