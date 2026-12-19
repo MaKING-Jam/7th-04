@@ -46,9 +46,11 @@ public class ScoreSettings
     [Tooltip("총점이 이 값 이상이면 박수, 미만이면 야유")]
     public int applauseThreshold = 60;
 
-    [Header("심사 컷씬 판정")]
-    [Tooltip("레시피 + 히든 보너스가 이 값 이상이면 맛있게 먹고, 미만이면 기침")]
+    [Header("심사 컷씬 · 요리 퀄리티 (레시피 점수 기준)")]
+    [Tooltip("레시피 점수가 이 값 이상이면 맛있게 먹고(퀄리티 ★★), 미만이면 기침(★)")]
     public int goodDishThreshold = 40;
+    [Tooltip("레시피 점수가 이 값 이상이면 퀄리티 ★★★")]
+    public int greatDishThreshold = 70;
 
     public int RivalBase(Difficulty difficulty) => difficulty switch
     {
@@ -77,6 +79,9 @@ public class ScoreBreakdown
 
     /// <summary>요리 자체가 맛있는지 (심사 컷씬: 먹기 / 기침)</summary>
     public bool DishIsGood;
+
+    /// <summary>요리 퀄리티 별 개수 1~3</summary>
+    public int DishQuality;
 
     /// <summary>최종 점수가 기준 이상이면 관객 박수, 아니면 야유</summary>
     public bool CrowdCheers;
@@ -139,7 +144,9 @@ public static class ScoreCalculator
         b.TimeBonus = Mathf.RoundToInt(ratio * s.timeBonusMax);
 
         b.Total = b.RecipeScore + b.HiddenBonus + b.PerformanceScore + b.TimeBonus;
-        b.DishIsGood = b.RecipeScore + b.HiddenBonus >= s.goodDishThreshold;
+        // 피그마 04-0: 레시피 점수에 따라 먹기 / 기침
+        b.DishIsGood = b.RecipeScore >= s.goodDishThreshold;
+        b.DishQuality = b.RecipeScore >= s.greatDishThreshold ? 3 : b.DishIsGood ? 2 : 1;
         b.CrowdCheers = b.Total >= s.applauseThreshold;
 
         // 5) 라이벌

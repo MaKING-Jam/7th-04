@@ -61,6 +61,17 @@ public static class GameSession
     public static float TotalTimeSeconds { get; set; } = 180f;
     public static float RemainingTimeSeconds { get; set; }
 
+    /// <summary>지금 진행 중인 미니게임의 재료 (요리 화면에서 미니게임 씬으로 넘어가기 전에 설정)</summary>
+    public static Ingredient? CurrentIngredient { get; set; }
+
+    public static bool IsTimeUp => RemainingTimeSeconds <= 0f;
+
+    /// <summary>전체 타이머를 흘린다. 요리 화면·미니게임 중 한 곳에서만 매 프레임 호출할 것</summary>
+    public static void TickTimer(float deltaSeconds)
+    {
+        RemainingTimeSeconds = Mathf.Max(0f, RemainingTimeSeconds - deltaSeconds);
+    }
+
     /// <summary>대기 화면을 거쳐 재료가 정해졌는지</summary>
     public static bool HasData => TargetDish != Dish.None || SelectedIngredients.Count > 0;
 
@@ -76,7 +87,8 @@ public static class GameSession
         PerformanceScore = 0;
         ApplauseCount = 0;
         BooCount = 0;
-        RemainingTimeSeconds = 0f;
+        RemainingTimeSeconds = TotalTimeSeconds;
+        CurrentIngredient = null;
     }
 
     /// <summary>관객 박수: 퍼포먼스 점수 +points</summary>

@@ -1,0 +1,85 @@
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using static SceneBuilderUtil;
+
+/// <summary>
+/// 메뉴 [Tools > 요리왕 > 삶기 미니게임 씬 만들기]
+/// 피그마 v2 "03-4 미니게임 - 삶기·찌기" 배치대로 씬을 만들고 BoilMinigame에 연결한다.
+/// </summary>
+public static class BoilMinigameSceneBuilder
+{
+    private const string ScenePath = "Assets/Scenes/" + GameScenes.BoilMinigame + ".unity";
+
+    [MenuItem("Tools/요리왕/삶기 미니게임 씬 만들기")]
+    public static void Build()
+    {
+        Transform root = BeginScene(ScenePath, "삶기 미니게임", out Scene scene);
+        if (root == null) return;
+
+        GameObject panel = Panel(root, "BoilPanel", Background);
+        Transform p = panel.transform;
+
+        // 상단 정보
+        Image timerPill = Box(p, "TimerPill", new Vector2(-789f, 480f), new Vector2(268f, 58f), Color.white, Orange);
+        TextMeshProUGUI timer = MakeText(timerPill.transform, "TimerText", "남은 시간 00:00", 28f, Vector2.zero, new Vector2(260f, 50f), Orange, TextAlignmentOptions.Center, true);
+        Image perfPill = Box(p, "PerformancePill", new Vector2(-497f, 480f), new Vector2(278f, 58f), Color.white, Ink);
+        TextMeshProUGUI performance = MakeText(perfPill.transform, "PerformanceText", "퍼포먼스 점수 0", 28f, Vector2.zero, new Vector2(270f, 50f), Ink, TextAlignmentOptions.Center, true);
+
+        TextMeshProUGUI title = MakeText(p, "Title", "스파게티면 삶기", 56f, new Vector2(0f, 396f), new Vector2(1200f, 90f), Ink, TextAlignmentOptions.Center, true);
+        TextMeshProUGUI instruction = MakeText(p, "Instruction", "떨어지지 말고 올라가세요!  [ A / D ]", 36f, new Vector2(0f, 317f), new Vector2(1200f, 60f), Orange, TextAlignmentOptions.Center, true);
+
+        // 미니게임 영역
+        Image area = Box(p, "GameArea", new Vector2(0f, 15f), new Vector2(1198f, 476f), Placeholder, Muted);
+        Transform a = area.transform;
+        Image pot = Box(a, "Pot", new Vector2(-255f, 0f), new Vector2(446f, 296f), Color.white, Muted);
+        MakeText(pot.transform, "Placeholder", "냄비", 30f, Vector2.zero, new Vector2(420f, 60f), Muted);
+
+        Image bar = Box(a, "TemperatureBar", new Vector2(192f, 0f), new Vector2(81f, 401f), Color.white, Ink);
+        Image zone = Box(bar.transform, "Zone", Vector2.zero, new Vector2(70f, 100f), new Color(0.45f, 0.78f, 0.55f));
+        Image marker = Box(bar.transform, "Marker", Vector2.zero, new Vector2(108f, 10f), Orange);
+        MakeText(a, "High", "높음", 22f, new Vector2(276f, 180f), new Vector2(100f, 40f), Muted);
+        MakeText(a, "Low", "낮음", 22f, new Vector2(276f, -180f), new Vector2(100f, 40f), Muted);
+        MakeText(a, "Controls", "◀ A  불 세기  D ▶", 32f, new Vector2(446f, 0f), new Vector2(300f, 60f), Orange, TextAlignmentOptions.Center, true);
+
+        // 진행 상황
+        TextMeshProUGUI progress = MakeText(p, "ProgressText", "", 34f, new Vector2(-300f, -276f), new Vector2(600f, 50f), Ink, TextAlignmentOptions.Left, true);
+        TextMeshProUGUI outTime = MakeText(p, "OutTimeText", "", 22f, new Vector2(-300f, -317f), new Vector2(600f, 36f), Muted, TextAlignmentOptions.Left);
+        TextMeshProUGUI result = MakeText(p, "ResultText", "", 56f, new Vector2(0f, -420f), new Vector2(1200f, 90f), Orange, TextAlignmentOptions.Center, true);
+
+        // 관객 반응 팝업 (우측 상단)
+        Image popup = Box(p, "AudiencePopupBox", new Vector2(700f, 470f), new Vector2(420f, 70f), Green);
+        TextMeshProUGUI popupText = MakeText(popup.transform, "Message", "", 30f, Vector2.zero, new Vector2(400f, 60f), Color.white, TextAlignmentOptions.Center, true);
+        var popupObject = new GameObject("AudiencePopup");
+        var audiencePopup = popupObject.AddComponent<AudiencePopup>();
+        var popupSo = new SerializedObject(audiencePopup);
+        Link(popupSo, "popupRoot", popup.gameObject);
+        Link(popupSo, "background", popup);
+        Link(popupSo, "messageText", popupText);
+        Link(popupSo, "performanceText", performance);
+        popupSo.ApplyModifiedPropertiesWithoutUndo();
+
+        // 미니게임 연결
+        var gameObject = new GameObject("BoilMinigame");
+        var minigame = gameObject.AddComponent<BoilMinigame>();
+        var so = new SerializedObject(minigame);
+        Link(so, "temperatureBar", bar.rectTransform);
+        Link(so, "zone", zone.rectTransform);
+        Link(so, "zoneImage", zone);
+        Link(so, "marker", marker.rectTransform);
+        Link(so, "pot", pot.rectTransform);
+        Link(so, "titleText", title);
+        Link(so, "instructionText", instruction);
+        Link(so, "progressText", progress);
+        Link(so, "outTimeText", outTime);
+        Link(so, "timerText", timer);
+        Link(so, "resultText", result);
+        Link(so, "audiencePopup", audiencePopup);
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        EndScene(scene, ScenePath, gameObject,
+            $"[삶기 미니게임] {ScenePath} 생성 완료. 재생 후 A/D로 온도를 조절해 보세요.");
+    }
+}
