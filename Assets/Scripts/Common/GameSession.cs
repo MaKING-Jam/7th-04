@@ -35,7 +35,7 @@ public static class GameSession
 
     /// <summary>미니게임 성공 시 박수 / 실패 시 야유 기본 점수</summary>
     public const int DefaultApplausePoints = 5;
-    public const int DefaultBooPoints = 5;
+    public const int DefaultBooPoints = 8; // 실패 감점을 박수(5)보다 크게: 재료 많은 요리의 위험 부담 (팀 밸런스 결정)
 
     public static Difficulty Difficulty { get; set; } = Difficulty.Normal;
 

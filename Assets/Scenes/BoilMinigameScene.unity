@@ -1173,7 +1173,7 @@ MonoBehaviour:
   requiredHoldSeconds: 10
   booAfterOutSeconds: 2
   maxBoos: 3
-  booPoints: 5
+  booPoints: 8
   successApplausePoints: 10
   milestoneSeconds: 5
   milestoneApplausePoints: 5
