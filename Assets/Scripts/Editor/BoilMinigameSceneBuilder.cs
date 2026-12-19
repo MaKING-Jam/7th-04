@@ -42,8 +42,8 @@ public static class BoilMinigameSceneBuilder
         Image marker = Box(bar.transform, "Marker", Vector2.zero, new Vector2(108f, 10f), Orange);
         // 조작이 상하라서 키 안내를 막대 위·아래 라벨에 붙인다 (D = 높음, A = 낮음)
         string key = ColorUtility.ToHtmlStringRGB(Orange);
-        MakeText(a, "High", $"높음 <color=#{key}>(D)</color>", 28f, new Vector2(348f, 180f), new Vector2(200f, 44f), Ink, TextAlignmentOptions.Left, true);
-        MakeText(a, "Low", $"낮음 <color=#{key}>(A)</color>", 28f, new Vector2(348f, -180f), new Vector2(200f, 44f), Ink, TextAlignmentOptions.Left, true);
+        MakeText(a, "High", $"높음 <color=#{key}>(D·↑)</color>", 28f, new Vector2(348f, 180f), new Vector2(200f, 44f), Ink, TextAlignmentOptions.Left, true);
+        MakeText(a, "Low", $"낮음 <color=#{key}>(A·↓)</color>", 28f, new Vector2(348f, -180f), new Vector2(200f, 44f), Ink, TextAlignmentOptions.Left, true);
 
         // 진행 상황
         TextMeshProUGUI progress = MakeText(p, "ProgressText", "", 34f, new Vector2(-300f, -276f), new Vector2(600f, 50f), Ink, TextAlignmentOptions.Left, true);

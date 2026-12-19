@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 03-4 미니게임 - 삶기·찌기 (스타듀밸리 낚시 방식, 피그마 v2 기준)
-/// - A·D키로 가스불 세기를 조절해 현재 온도(주황 막대)를 움직이는 적정 구간(초록) 안에 둔다.
+/// - D(또는 ↑)·A(또는 ↓)로 가스불 세기를 조절해 현재 온도(주황 막대)를 움직이는 적정 구간(초록) 안에 둔다.
 ///   D: 불 세게(온도 상승), A: 불 약하게. 아무것도 안 누르면 온도가 천천히 떨어진다.
 /// - 구간 안에 있던 시간이 15초가 되면 성공 → 관객 박수
 /// - 구간을 2초 넘게 계속 벗어나면 야유(−). 야유가 3번 쌓이면 실패
@@ -162,8 +162,9 @@ public class BoilMinigame : MonoBehaviour
         }
         else
         {
-            hotter = Input.GetKey(KeyCode.D);
-            cooler = Input.GetKey(KeyCode.A);
+            // 한/영 상태와 상관없이 같은 자리의 키로 인식 (GameInput). 방향키 ↑/↓도 같은 역할
+            hotter = GameInput.GetKey(KeyCode.D, KeyCode.UpArrow);
+            cooler = GameInput.GetKey(KeyCode.A, KeyCode.DownArrow);
         }
 
         if (hotter && !cooler) velocity += heatAcceleration * dt;
