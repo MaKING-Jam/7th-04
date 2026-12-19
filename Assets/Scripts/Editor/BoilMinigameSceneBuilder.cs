@@ -53,13 +53,13 @@ public static class BoilMinigameSceneBuilder
             label != null ? Cream : Orange, TextAlignmentOptions.Center, true);
 
         // ── 냄비 (왼쪽, 크게) ──
-        Image pot = Box(p, "Pot", new Vector2(-370f, -25f), new Vector2(780f, 518f), Color.white, Muted);
+        Image pot = Box(p, "Pot", new Vector2(-400f, -25f), new Vector2(780f, 518f), Color.white, Muted);
         MakeText(pot.transform, "Placeholder", "냄비", 30f, Vector2.zero, new Vector2(420f, 60f), Muted);
         ApplySprite(pot, pasta[0]);
         pot.raycastTarget = false;
 
-        // ── 불 조절 패널 (오른쪽, 680×584). 자식 위치는 Heat_UI 안내(Unity.txt) 좌표 그대로 ──
-        Image heat = SpriteBox(p, "HeatPanel", new Vector2(520f, -30f), heatPanel, new Vector2(680f, 584f));
+        // ── 불 조절 패널 (오른쪽, 680×584, 냄비와 한 덩어리로 화면 가운데에 오게). 자식 위치는 Heat_UI 안내(Unity.txt) 좌표 그대로 ──
+        Image heat = SpriteBox(p, "HeatPanel", new Vector2(430f, -30f), heatPanel, new Vector2(680f, 584f));
         Transform h = heat.transform;
 
         // 온도 막대: 패널 그림의 세로 홈 안쪽 (높이 393px 중 위아래 여유를 두고 380)
