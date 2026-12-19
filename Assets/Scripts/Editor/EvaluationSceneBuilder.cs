@@ -33,8 +33,6 @@ public static class EvaluationSceneBuilder
         Sprite[] yuri = { LoadSprite(Art + "chef_yuri_wait.png"), LoadSprite(Art + "chef_yuri_win.png"), LoadSprite(Art + "chef_yuri_lose.png") };
         Sprite[] choigu = { LoadSprite(Art + "chef_choigu_wait.png"), LoadSprite(Art + "chef_choigu_win.png"), LoadSprite(Art + "chef_choigu_lose.png") };
         Sprite spotlightArt = LoadSprite(Art + "spotlight.png");
-        Sprite crowdCheer = LoadSprite(SpriteFolder + "minigame/audience_cheer.png");
-        Sprite crowdBoo = LoadSprite(SpriteFolder + "minigame/audience_boo.png");
 
         Transform root = BeginScene(ScenePath, "평가 화면", out Scene scene);
         if (root == null) return;
@@ -59,10 +57,7 @@ public static class EvaluationSceneBuilder
         spotlight.rectTransform.anchoredPosition = new Vector2(-600f, 540f);
         spotlight.color = new Color(1f, 1f, 1f, 0.85f);
         spotlight.gameObject.SetActive(false);
-        // 승패가 나올 때 오른쪽 위에 뜨는 관객 그림 (환호/야유)
-        Image verdictCrowd = SpriteBox(cutscene.transform, "VerdictCrowd", new Vector2(600f, 330f), crowdCheer, new Vector2(500f, 250f));
-        verdictCrowd.preserveAspect = true;
-        verdictCrowd.gameObject.SetActive(false);
+        // 스포트라이트 장면에는 관객 그림을 띄우지 않는다 (verdictCrowdImage 비워 둠, 박수/야유 소리만)
         cutsceneTitle.transform.SetAsLastSibling(); // 제목은 스포트라이트 위에
         TextMeshProUGUI judgeLine = MakeText(cutscene.transform, "JudgeLine", "", 52f,
             new Vector2(0f, -440f), new Vector2(1600f, 100f), onBackground, TextAlignmentOptions.Center, true);
@@ -71,9 +66,7 @@ public static class EvaluationSceneBuilder
         GameObject result = Panel(root, "ResultPanel", Background, background);
         MakeText(result.transform, "Title", "심사 결과", 60f, new Vector2(0f, 465f), new Vector2(800f, 100f), onBackground, TextAlignmentOptions.Center, true);
 
-        Image resultJudge = Box(result.transform, "Judge", new Vector2(0f, 315f), new Vector2(420f, 163f), Placeholder, Muted);
-        MakeText(resultJudge.transform, "Placeholder", "심사위원", 26f, Vector2.zero, new Vector2(400f, 60f), Muted);
-        ApplySprite(resultJudge, judgeTasting);
+        // 점수 화면에는 심사위원 아이콘을 두지 않는다 (승자는 앞 장면에서 발표됨, resultJudgeImage 비워 둠)
 
         Image dish = Box(result.transform, "DishImage", new Vector2(-510f, -45f), new Vector2(660f, 450f), Placeholder, Muted);
         TextMeshProUGUI dishText = MakeText(dish.transform, "DishText", "", 30f, new Vector2(0f, -160f), new Vector2(620f, 120f), Ink);
@@ -90,8 +83,9 @@ public static class EvaluationSceneBuilder
         TextMeshProUGUI total = MakeText(c, "TotalValue", "", 44f, new Vector2(270f, -105f), new Vector2(280f, 60f), Orange, TextAlignmentOptions.Right, true);
         TextMeshProUGUI crowd = MakeText(c, "CrowdText", "", 30f, new Vector2(0f, -160f), new Vector2(820f, 50f), Green, TextAlignmentOptions.Left, true);
 
-        Image rivalBox = Box(result.transform, "RivalCompare", new Vector2(300f, -293f), new Vector2(720f, 81f), LightBlue, Blue);
-        TextMeshProUGUI rival = MakeText(rivalBox.transform, "RivalCompareText", "", 30f, Vector2.zero, new Vector2(700f, 70f), Ink, TextAlignmentOptions.Center, true);
+        // 라이벌 비교 상자: 위 점수표(ScoreCard, x 390 · 폭 900)와 가로 위치·폭을 맞춘다
+        Image rivalBox = Box(result.transform, "RivalCompare", new Vector2(390f, -293f), new Vector2(900f, 81f), LightBlue, Blue);
+        TextMeshProUGUI rival = MakeText(rivalBox.transform, "RivalCompareText", "", 30f, Vector2.zero, new Vector2(860f, 70f), Ink, TextAlignmentOptions.Center, true);
         rival.enableWordWrapping = false;
         TextMeshProUGUI rivalNote = MakeText(result.transform, "RivalNote", "라이벌 요리 퀄리티는 난이도에 따라 달라져요. 어려운 요리로 퍼포먼스를 노리다 실수하면 질 수 있어요.",
             22f, new Vector2(390f, -365f), new Vector2(900f, 60f), background != null ? LightText : Muted, TextAlignmentOptions.Left);
@@ -135,14 +129,10 @@ public static class EvaluationSceneBuilder
         Link(so, "rivalLoseSprite", choigu[2]);
         Link(so, "spotlight", spotlight.rectTransform);
         Link(so, "stageDim", stageDim.GetComponent<Image>());
-        Link(so, "verdictCrowdImage", verdictCrowd);
-        Link(so, "crowdCheerSprite", crowdCheer);
-        Link(so, "crowdBooSprite", crowdBoo);
         Link(so, "fadeImage", fade.GetComponent<Image>());
         Link(so, "cutsceneTitleText", cutsceneTitle);
         Link(so, "judgeLineText", judgeLine);
         Link(so, "resultPanel", result);
-        Link(so, "resultJudgeImage", resultJudge);
         Link(so, "dishImage", dish);
         Link(so, "dishText", dishText);
         Link(so, "recipeRow.label", recipe.label);
