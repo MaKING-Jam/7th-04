@@ -24,6 +24,7 @@ public class GlobalTimeUp : MonoBehaviour
 
     private GameSessionManager subscribed;
     private bool wasRunning;
+    private float lastRemaining = -1f;
     private bool handling;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -55,12 +56,7 @@ public class GlobalTimeUp : MonoBehaviour
         }
         if (session == null) return;
 
-        // 대기 화면에서 [게임 시작]으로 타이머가 새로 돌기 시작하면 지난 판의 시간 초과 표시를 지운다
-        if (session.isTimerRunning && !wasRunning && session.remainingSeconds > 0f)
-        {
-            GameSession.ClearTimedOut();
-        }
-        wasRunning = session.isTimerRunning;
+        CheckNewRound(session);
 
         // 평가 화면의 시간 보너스가 전역 타이머 기준으로 계산되도록 값을 맞춰 둔다
         if (session.isTimerRunning)
@@ -70,8 +66,28 @@ public class GlobalTimeUp : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 대기 화면에서 [게임 시작]으로 전역 타이머가 새로(처음부터) 돌기 시작하면 새 판:
+    /// 지난 판의 재료·미니게임 결과·점수·시간 초과 표시를 모두 비운다 (난이도는 유지).
+    /// 씬이 열릴 때도 검사해서 로비의 Start보다 먼저 비워지게 한다.
+    /// </summary>
+    private void CheckNewRound(GameSessionManager session)
+    {
+        bool running = session.isTimerRunning && session.remainingSeconds > 0f;
+        bool restarted = running && (!wasRunning || session.remainingSeconds > lastRemaining + 0.5f);
+        if (restarted)
+        {
+            GameSession.StartNewRound(GameSession.Difficulty);
+        }
+        wasRunning = running;
+        lastRemaining = session.remainingSeconds;
+    }
+
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        GameSessionManager current = GameSessionManager.Instance;
+        if (current != null) CheckNewRound(current);
+
         if (scene.name != GameScenes.Evaluation) return;
         GameSessionManager session = GameSessionManager.Instance;
         if (session == null || !session.isTimerRunning) return;

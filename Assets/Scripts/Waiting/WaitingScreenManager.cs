@@ -48,12 +48,12 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI noticeText;
     [SerializeField] private Button submitCookingButton;
 
-    [Header("씬 이름 (Build Settings 등록)")]
-    [SerializeField] private string judgingSceneName = "Evaluation Scene";
-    [SerializeField] private string cutSceneName = "Cut Minigame Scene";
-    [SerializeField] private string stirFrySceneName = "Stir Fry Minigame Scene";
-    [SerializeField] private string deepFrySceneName = "03-3_Frying";
-    [SerializeField] private string boilSceneName = "Boil Minigame Scene";
+    [Header("씬 이름 (Build Settings 등록, 실제 씬 파일 이름과 같아야 함)")]
+    [SerializeField] private string judgingSceneName = GameScenes.Evaluation;
+    [SerializeField] private string cutSceneName = GameScenes.CutMinigame;
+    [SerializeField] private string stirFrySceneName = GameScenes.StirFryMinigame;
+    [SerializeField] private string deepFrySceneName = GameScenes.FryingMinigame;
+    [SerializeField] private string boilSceneName = GameScenes.BoilMinigame;
 
     private static readonly Ingredient[] AllTenIngredients =
     {
@@ -79,6 +79,12 @@ public class WaitingScreenManager : MonoBehaviour
 
     private bool HasSingleSelection => selectedIngredient.HasValue;
 
+    /// <summary>미니게임으로 조리를 마쳤거나 요리에 넣기로 한 재료 (점수 계산에 쓰는 GameSession.SelectedIngredients)</summary>
+    private static List<Ingredient> CookedIngredients => GameSession.SelectedIngredients;
+
+    /// <summary>요리 제출이 가능한지: 조리한 재료가 있거나, 지금 고른 재료가 있으면 된다</summary>
+    private bool CanSubmit => CookedIngredients.Count > 0 || HasSingleSelection;
+
     private void Start()
     {
         if (GameSession.TargetDish == Dish.None)
@@ -87,9 +93,12 @@ public class WaitingScreenManager : MonoBehaviour
             GameSession.SetupTheme();
         }
 
-        ClearSessionSelection();
+        // 미니게임에서 돌아왔을 때도 이미 조리한 재료(GameSession.SelectedIngredients)는 유지한다.
+        // 새 판이 시작될 때는 GameSession.StartNewRound가 비워 준다 (GlobalTimeUp이 전역 타이머 시작을 보고 호출).
+        selectedIngredient = null;
         PendingMinigameType = null;
         PendingIngredient = null;
+        GameSession.CurrentIngredient = null;
 
         InitTimer(roundDurationSeconds);
 
@@ -103,6 +112,17 @@ public class WaitingScreenManager : MonoBehaviour
 
     private void Update()
     {
+        // 전역 7분 타이머가 있으면 그 시간을 보여 주고, 시간 종료 처리는 GlobalTimeUp에 맡긴다
+        GameSessionManager session = GameSessionManager.Instance;
+        if (session != null)
+        {
+            remainingTimeSeconds = session.remainingSeconds;
+            activeDurationSeconds = Mathf.Max(1f, session.totalDurationSeconds);
+            RefreshTimerUI();
+            return;
+        }
+
+        // 로비 씬만 단독으로 실행했을 때(전역 타이머 없음)는 로비 자체 타이머로 동작
         if (isTimerRunning && !isSubmitted)
         {
             remainingTimeSeconds = Mathf.Max(0f, remainingTimeSeconds - Time.deltaTime);
@@ -218,19 +238,16 @@ public class WaitingScreenManager : MonoBehaviour
     {
         if (isSubmitted) return;
 
+        // 재료 칸 선택은 "다음에 조리할 재료" 1개만 고르는 것. 조리한 재료 목록은 건드리지 않는다
         if (selectedIngredient.HasValue && selectedIngredient.Value == ingredient)
         {
-            GameSession.DeselectIngredient(ingredient);
             selectedIngredient = null;
-            SetNotice(string.Empty);
         }
         else
         {
-            ClearSessionSelection();
-            GameSession.TrySelectIngredient(ingredient);
             selectedIngredient = ingredient;
-            SetNotice(string.Empty);
         }
+        SetNotice(string.Empty);
 
         RefreshSelectionUI();
     }
@@ -245,9 +262,17 @@ public class WaitingScreenManager : MonoBehaviour
             return;
         }
 
-        // 선택 재료와 도구 종류를 정적 프로퍼티에 저장해 씬 전환 후에도 유지
-        PendingIngredient = selectedIngredient.Value;
+        Ingredient ingredient = selectedIngredient.Value;
+        if (!CookedIngredients.Contains(ingredient) && !GameSession.TrySelectIngredient(ingredient))
+        {
+            SetNotice($"재료는 최대 {GameSession.MaxSelectedIngredients}개까지 쓸 수 있어요.");
+            return;
+        }
+
+        // 선택 재료와 도구 종류를 저장해 씬 전환 후에도 유지 (미니게임은 GameSession.CurrentIngredient를 읽는다)
+        PendingIngredient = ingredient;
         PendingMinigameType = toolType;
+        GameSession.CurrentIngredient = ingredient;
 
         LoadSceneSafe(sceneName);
     }
@@ -256,10 +281,16 @@ public class WaitingScreenManager : MonoBehaviour
     {
         if (isSubmitted) return;
 
-        if (!HasSingleSelection)
+        if (!CanSubmit)
         {
-            SetNotice("제출하기 전에 재료 1개를 선택해야 합니다.");
+            SetNotice("제출하기 전에 재료를 1개 이상 조리하거나 선택해야 합니다.");
             return;
+        }
+
+        // 고르기만 하고 조리하지 않은 재료도 요리에 넣는다 (소스처럼 넣기만 하는 재료)
+        if (selectedIngredient.HasValue && !CookedIngredients.Contains(selectedIngredient.Value))
+        {
+            GameSession.TrySelectIngredient(selectedIngredient.Value);
         }
 
         SubmitAndMoveToJudging();
@@ -294,13 +325,15 @@ public class WaitingScreenManager : MonoBehaviour
 
         if (selectedSummaryText != null)
         {
-            selectedSummaryText.text = selectedIngredient.HasValue
-                ? $"선택 재료 (1/1): {selectedIngredient.Value.ToKorean()}"
-                : "선택 재료 (0/1) · 1개 선택";
+            string cooked = CookedIngredients.Count > 0
+                ? string.Join(", ", CookedIngredients.ConvertAll(i => i.ToKorean()))
+                : "없음";
+            string picked = selectedIngredient.HasValue ? selectedIngredient.Value.ToKorean() : "재료를 고르세요";
+            selectedSummaryText.text = $"조리한 재료 ({CookedIngredients.Count}/{GameSession.MaxSelectedIngredients}): {cooked} · 선택: {picked}";
         }
 
         if (submitCookingButton != null)
-            submitCookingButton.interactable = !isSubmitted && HasSingleSelection;
+            submitCookingButton.interactable = !isSubmitted && CanSubmit;
     }
 
     private void SetNotice(string message)
