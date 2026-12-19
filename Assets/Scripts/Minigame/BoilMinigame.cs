@@ -63,10 +63,16 @@ public class BoilMinigame : MonoBehaviour, IMinigame
     [SerializeField] private TMP_Text progressText;
     [SerializeField] private TMP_Text outTimeText;
     [SerializeField] private TMP_Text timerText;
+    [Tooltip("남은 시간 글자 형식 ({0} = 분, {1} = 초). 시계 그림이 있는 타이머 칸이면 \"{0:00}:{1:00}\"")]
+    [SerializeField] private string timerFormat = "남은 시간 {0:00}:{1:00}";
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private AudiencePopup audiencePopup;
     [SerializeField] private Color zoneInColor = new Color(0.45f, 0.78f, 0.55f);
     [SerializeField] private Color zoneOutColor = new Color(0.85f, 0.85f, 0.82f);
+
+    [Header("구간 유지 게이지")]
+    [Tooltip("10칸 게이지의 채움 이미지 (Image Type = Filled). 구간 유지 시간만큼 왼쪽부터 찬다")]
+    [SerializeField] private Image holdGaugeFill;
 
     [Header("냄비 그림")]
     [SerializeField] private Image potImage;
@@ -335,11 +341,12 @@ public class BoilMinigame : MonoBehaviour, IMinigame
         }
         RefreshPotSprite(inZone);
 
+        if (holdGaugeFill != null) holdGaugeFill.fillAmount = Mathf.Clamp01(holdSeconds / requiredHoldSeconds);
         SetText(progressText, $"구간 유지 {Mathf.FloorToInt(Mathf.Min(holdSeconds, requiredHoldSeconds)):00} / {requiredHoldSeconds:0}초");
         SetText(outTimeText, $"구간을 벗어난 시간 {outStreak:0.0}초 · {booAfterOutSeconds:0}초 넘게 벗어나면 야유 ({booCount}/{maxBoos})");
 
         int remaining = Mathf.CeilToInt(GameSession.RemainingTimeSeconds);
-        SetText(timerText, $"남은 시간 {remaining / 60:00}:{remaining % 60:00}");
+        SetText(timerText, string.Format(timerFormat, remaining / 60, remaining % 60));
     }
 
     private PotLook FindPotLook(Ingredient target)

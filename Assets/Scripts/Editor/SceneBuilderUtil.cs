@@ -188,6 +188,69 @@ public static class SceneBuilderUtil
         Link(minigame, "resultBanner.failSprite", fail);
     }
 
+    public static readonly Color Cream = new Color(1f, 0.94f, 0.78f);
+
+    /// <summary>
+    /// 왼쪽 위 남은 시간 칸. 시계 그림(timer_pill.png)이 있으면 그림 오른쪽 칸에 "00:00"만 쓰고 compact = true,
+    /// 없으면 예전처럼 흰 상자에 "남은 시간 00:00".
+    /// </summary>
+    public static TextMeshProUGUI MakeTimerPill(Transform parent, out bool compact)
+    {
+        Sprite art = LoadSprite(SpriteFolder + "minigame/timer_pill.png");
+        compact = art != null;
+        if (!compact)
+        {
+            Image pill = Box(parent, "TimerPill", new Vector2(-789f, 480f), new Vector2(268f, 58f), Color.white, Orange);
+            return MakeText(pill.transform, "TimerText", "남은 시간 00:00", 28f, Vector2.zero, new Vector2(260f, 50f), Orange, TextAlignmentOptions.Center, true);
+        }
+
+        var size = new Vector2(210f, 210f * art.rect.height / art.rect.width);
+        Image image = Box(parent, "TimerPill", new Vector2(-815f, 476f), size, Color.white);
+        image.sprite = art;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        // 그림 왼쪽은 시계, 오른쪽 빈 칸(폭의 약 40~94%)에 시간을 쓴다
+        float left = size.x * 0.40f, right = size.x * 0.94f;
+        return MakeText(image.transform, "TimerText", "00:00", 34f, new Vector2((left + right) / 2f - size.x / 2f, 0f),
+            new Vector2(right - left, size.y * 0.7f), Cream, TextAlignmentOptions.Center, true);
+    }
+
+    /// <summary>
+    /// 10칸 게이지 (뒤판 + 채움 + 칸 테두리). 채움 Image(Filled, 왼쪽부터)를 돌려준다. 그림이 없으면 null.
+    /// 테두리 그림(gauge_frame.png, 530×90) 안쪽 칸 영역은 x 33~497, y 26~57 (위에서부터) 기준.
+    /// </summary>
+    public static Image MakeSegmentGauge(Transform parent, string name, Vector2 position, float width)
+    {
+        Sprite frame = LoadSprite(SpriteFolder + "minigame/gauge_frame.png");
+        Sprite back = LoadSprite(SpriteFolder + "minigame/gauge_back.png");
+        Sprite fill = LoadSprite(SpriteFolder + "minigame/gauge_fill.png");
+        if (frame == null || fill == null) return null;
+
+        float s = width / frame.rect.width;
+        var size = new Vector2(width, frame.rect.height * s);
+        var root = new GameObject(name, typeof(RectTransform));
+        root.transform.SetParent(parent, false);
+        var rootRect = (RectTransform)root.transform;
+        rootRect.sizeDelta = size;
+        rootRect.anchoredPosition = position;
+
+        var innerSize = new Vector2((497f - 33f + 3f) * s, (57f - 26f + 3f) * s); // 테두리 밑으로 살짝 들어가게 +3
+        var innerCenter = new Vector2((33f + 497f) / 2f * s - size.x / 2f, size.y / 2f - (26f + 57f) / 2f * s);
+
+        Image backImage = Box(root.transform, "Back", innerCenter, innerSize, back != null ? Color.white : new Color(0.27f, 0.02f, 0.1f));
+        backImage.sprite = back;
+        Image fillImage = Box(root.transform, "Fill", innerCenter, innerSize, Color.white);
+        fillImage.sprite = fill;
+        fillImage.type = Image.Type.Filled;
+        fillImage.fillMethod = Image.FillMethod.Horizontal;
+        fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+        fillImage.fillAmount = 0f;
+        Image frameImage = Box(root.transform, "Frame", Vector2.zero, size, Color.white);
+        frameImage.sprite = frame;
+        foreach (Image image in new[] { backImage, fillImage, frameImage }) image.raycastTarget = false;
+        return fillImage;
+    }
+
     /// <summary>그림 버튼. 누르면 pressed 그림으로 바뀐다. 그림이 없으면 단색 버튼</summary>
     public static Button SpriteButton(Transform parent, string name, string label, Vector2 position, Vector2 size,
         Sprite normal, Sprite pressed, Color fallbackBackground, Color labelColor, Color? fallbackOutline = null)

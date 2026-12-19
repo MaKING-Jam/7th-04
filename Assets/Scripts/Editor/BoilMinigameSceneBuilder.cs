@@ -28,8 +28,7 @@ public static class BoilMinigameSceneBuilder
         Transform p = panel.transform;
 
         // 상단 정보
-        Image timerPill = Box(p, "TimerPill", new Vector2(-789f, 480f), new Vector2(268f, 58f), Color.white, Orange);
-        TextMeshProUGUI timer = MakeText(timerPill.transform, "TimerText", "남은 시간 00:00", 28f, Vector2.zero, new Vector2(260f, 50f), Orange, TextAlignmentOptions.Center, true);
+        TextMeshProUGUI timer = MakeTimerPill(p, out bool compactTimer);
         Image perfPill = Box(p, "PerformancePill", new Vector2(-497f, 480f), new Vector2(278f, 58f), Color.white, Ink);
         TextMeshProUGUI performance = MakeText(perfPill.transform, "PerformanceText", "퍼포먼스 점수 0", 28f, Vector2.zero, new Vector2(270f, 50f), Ink, TextAlignmentOptions.Center, true);
 
@@ -89,6 +88,13 @@ public static class BoilMinigameSceneBuilder
         Link(so, "marker", marker.rectTransform);
         Link(so, "pot", pot.rectTransform);
         Link(so, "potImage", pot);
+        // 구간 유지 10초 = 게이지 10칸 (냄비 아래). 게이지가 생기면 "구간 유지 n / 10초" 글자는 숨긴다
+        Image holdGauge = MakeSegmentGauge(p, "HoldGauge", new Vector2(-235f, -280f), 470f);
+        if (holdGauge != null)
+        {
+            Link(so, "holdGaugeFill", holdGauge);
+            progress.gameObject.SetActive(false);
+        }
         SerializedProperty looks = so.FindProperty("potLooks");
         looks.arraySize = 0;
         AddPotLook(looks, Ingredient.SpaghettiNoodle, pasta);
@@ -99,6 +105,7 @@ public static class BoilMinigameSceneBuilder
         Link(so, "progressText", progress);
         Link(so, "outTimeText", outTime);
         Link(so, "timerText", timer);
+        if (compactTimer) so.FindProperty("timerFormat").stringValue = "{0:00}:{1:00}"; // 시계 그림이 있어서 숫자만
         Link(so, "resultText", result);
         Link(so, "audiencePopup", audiencePopup);
         so.ApplyModifiedPropertiesWithoutUndo();

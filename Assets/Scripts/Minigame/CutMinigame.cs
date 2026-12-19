@@ -61,6 +61,8 @@ public class CutMinigame : MonoBehaviour, IMinigame
     [SerializeField] private TMP_Text progressText;
     [SerializeField] private TMP_Text mistakeText;
     [SerializeField] private TMP_Text timerText;
+    [Tooltip("남은 시간 글자 형식 ({0} = 분, {1} = 초). 시계 그림이 있는 타이머 칸이면 \"{0:00}:{1:00}\"")]
+    [SerializeField] private string timerFormat = "남은 시간 {0:00}:{1:00}";
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private ResultBanner resultBanner = new ResultBanner();
     [SerializeField] private AudiencePopup audiencePopup;
@@ -463,7 +465,7 @@ public class CutMinigame : MonoBehaviour, IMinigame
         SetText(progressText, $"자른 조각 {cutsDone} / {guideXs.Count}");
         SetText(mistakeText, $"실수 {mistakes} / {maxMistakes} · {maxMistakes}번 잘못 자르면 실패");
         int remaining = Mathf.CeilToInt(GameSession.RemainingTimeSeconds);
-        SetText(timerText, $"남은 시간 {remaining / 60:00}:{remaining % 60:00}");
+        SetText(timerText, string.Format(timerFormat, remaining / 60, remaining % 60));
     }
 
     private static void SetText(TMP_Text text, string value)

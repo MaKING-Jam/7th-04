@@ -25,8 +25,7 @@ public static class CutMinigameSceneBuilder
         Transform p = panel.transform;
 
         // 상단 정보
-        Image timerPill = Box(p, "TimerPill", new Vector2(-789f, 480f), new Vector2(268f, 58f), Color.white, Orange);
-        TextMeshProUGUI timer = MakeText(timerPill.transform, "TimerText", "남은 시간 00:00", 28f, Vector2.zero, new Vector2(260f, 50f), Orange, TextAlignmentOptions.Center, true);
+        TextMeshProUGUI timer = MakeTimerPill(p, out bool compactTimer);
         Image perfPill = Box(p, "PerformancePill", new Vector2(-497f, 480f), new Vector2(278f, 58f), Color.white, Ink);
         TextMeshProUGUI performance = MakeText(perfPill.transform, "PerformanceText", "퍼포먼스 점수 0", 28f, Vector2.zero, new Vector2(270f, 50f), Ink, TextAlignmentOptions.Center, true);
 
@@ -97,6 +96,7 @@ public static class CutMinigameSceneBuilder
         Link(so, "progressText", progress);
         Link(so, "mistakeText", mistakes);
         Link(so, "timerText", timer);
+        if (compactTimer) so.FindProperty("timerFormat").stringValue = "{0:00}:{1:00}"; // 시계 그림이 있어서 숫자만
         Link(so, "resultText", result);
         Link(so, "audiencePopup", audiencePopup);
         MakeResultBanner(p, so);
