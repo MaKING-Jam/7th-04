@@ -21,8 +21,10 @@ public class BoilMinigame : MonoBehaviour
         public float zoneSize = 0.25f;
         [Tooltip("적정 구간이 움직이는 최대 속도 (막대/초)")]
         public float zoneSpeed = 0.35f;
-        [Tooltip("적정 구간이 목표 위치를 바꾸는 간격 (초)")]
-        public Vector2 zoneRetargetSeconds = new Vector2(0.6f, 1.6f);
+        [Tooltip("적정 구간이 목표 위치를 바꾸는 간격 (초). 길수록 방향을 덜 자주 바꾼다")]
+        public Vector2 zoneRetargetSeconds = new Vector2(1.0f, 2.2f);
+        [Tooltip("새 목표 위치는 지금 위치에서 최소 이만큼 떨어진 곳 (막대 대비 비율). 짧게 왔다갔다하는 움직임 방지")]
+        public float minRetargetDistance = 0.25f;
     }
 
     [Header("규칙")]
@@ -36,14 +38,19 @@ public class BoilMinigame : MonoBehaviour
     [SerializeField] private int milestoneApplausePoints = 5;
 
     [Header("불 조절 (온도 0~1)")]
-    [SerializeField] private float heatAcceleration = 2.2f;
-    [SerializeField] private float coolingGravity = 0.9f;
-    [SerializeField] private float maxSpeed = 0.9f;
+    [Tooltip("키를 누를 때 속도가 붙는 정도")]
+    [SerializeField] private float heatAcceleration = 2.4f;
+    [Tooltip("아무것도 안 누르면 온도가 떨어지는 힘")]
+    [SerializeField] private float coolingGravity = 0.6f;
+    [Tooltip("최고 속도 (막대/초). 낮을수록 한 번에 크게 움직이지 않는다")]
+    [SerializeField] private float maxSpeed = 0.5f;
+    [Tooltip("움직이는 반대 방향 키를 누르면 이 배수만큼 빨리 멈춘다. 높을수록 방향 전환이 빠르다")]
+    [SerializeField] private float brakeMultiplier = 2.5f;
 
     [Header("난이도별")]
-    [SerializeField] private DifficultyTuning easy = new DifficultyTuning { zoneSize = 0.32f, zoneSpeed = 0.25f };
-    [SerializeField] private DifficultyTuning normal = new DifficultyTuning { zoneSize = 0.25f, zoneSpeed = 0.35f };
-    [SerializeField] private DifficultyTuning hard = new DifficultyTuning { zoneSize = 0.18f, zoneSpeed = 0.5f, zoneRetargetSeconds = new Vector2(0.4f, 1.2f) };
+    [SerializeField] private DifficultyTuning easy = new DifficultyTuning { zoneSize = 0.32f, zoneSpeed = 0.2f, zoneRetargetSeconds = new Vector2(1.4f, 2.8f), minRetargetDistance = 0.2f };
+    [SerializeField] private DifficultyTuning normal = new DifficultyTuning { zoneSize = 0.25f, zoneSpeed = 0.3f, zoneRetargetSeconds = new Vector2(1.0f, 2.2f), minRetargetDistance = 0.25f };
+    [SerializeField] private DifficultyTuning hard = new DifficultyTuning { zoneSize = 0.2f, zoneSpeed = 0.4f, zoneRetargetSeconds = new Vector2(0.7f, 1.6f), minRetargetDistance = 0.3f };
 
     [Header("UI")]
     [SerializeField] private RectTransform temperatureBar;
@@ -167,8 +174,9 @@ public class BoilMinigame : MonoBehaviour
             cooler = GameInput.GetKey(KeyCode.A, KeyCode.DownArrow);
         }
 
-        if (hotter && !cooler) velocity += heatAcceleration * dt;
-        else if (cooler && !hotter) velocity -= heatAcceleration * dt;
+        // 반대 방향으로 움직이는 중이면 brakeMultiplier만큼 세게 → 방향 전환이 빠르다
+        if (hotter && !cooler) velocity += heatAcceleration * (velocity < 0f ? brakeMultiplier : 1f) * dt;
+        else if (cooler && !hotter) velocity -= heatAcceleration * (velocity > 0f ? brakeMultiplier : 1f) * dt;
         else velocity -= coolingGravity * dt;
 
         velocity = Mathf.Clamp(velocity, -maxSpeed, maxSpeed);
@@ -203,6 +211,15 @@ public class BoilMinigame : MonoBehaviour
         {
             float half = tuning.zoneSize * 0.5f;
             zoneTarget = Random.Range(half, 1f - half);
+            // 너무 가까운 곳이면 다시 뽑는다 (몇 번 해도 안 되면 먼 쪽 끝으로)
+            for (int tries = 0; tries < 5 && Mathf.Abs(zoneTarget - zoneCenter) < tuning.minRetargetDistance; tries++)
+            {
+                zoneTarget = Random.Range(half, 1f - half);
+            }
+            if (Mathf.Abs(zoneTarget - zoneCenter) < tuning.minRetargetDistance)
+            {
+                zoneTarget = zoneCenter < 0.5f ? 1f - half : half;
+            }
             retargetTimer = Random.Range(tuning.zoneRetargetSeconds.x, tuning.zoneRetargetSeconds.y);
         }
         zoneCenter = Mathf.MoveTowards(zoneCenter, zoneTarget, tuning.zoneSpeed * dt);

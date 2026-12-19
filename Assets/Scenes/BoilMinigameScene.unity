@@ -1177,21 +1177,25 @@ MonoBehaviour:
   successApplausePoints: 10
   milestoneSeconds: 5
   milestoneApplausePoints: 5
-  heatAcceleration: 2.2
-  coolingGravity: 0.9
-  maxSpeed: 0.9
+  heatAcceleration: 2.4
+  coolingGravity: 0.6
+  maxSpeed: 0.5
+  brakeMultiplier: 2.5
   easy:
     zoneSize: 0.32
-    zoneSpeed: 0.25
-    zoneRetargetSeconds: {x: 0.6, y: 1.6}
+    zoneSpeed: 0.2
+    zoneRetargetSeconds: {x: 1.4, y: 2.8}
+    minRetargetDistance: 0.2
   normal:
     zoneSize: 0.25
-    zoneSpeed: 0.35
-    zoneRetargetSeconds: {x: 0.6, y: 1.6}
+    zoneSpeed: 0.3
+    zoneRetargetSeconds: {x: 1, y: 2.2}
+    minRetargetDistance: 0.25
   hard:
-    zoneSize: 0.18
-    zoneSpeed: 0.5
-    zoneRetargetSeconds: {x: 0.4, y: 1.2}
+    zoneSize: 0.2
+    zoneSpeed: 0.4
+    zoneRetargetSeconds: {x: 0.7, y: 1.6}
+    minRetargetDistance: 0.3
   temperatureBar: {fileID: 1773448962}
   zone: {fileID: 1606071042}
   zoneImage: {fileID: 1606071040}
