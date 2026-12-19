@@ -1798,7 +1798,7 @@ MonoBehaviour:
   tickGlobalTimer: 1
   startDelaySeconds: 1
   endDelaySeconds: 1.5
-  returnSceneName: KitchenScene
+  returnSceneName: 02_Lobby
   fallbackIngredient: 3
   useSampleDataWhenEmpty: 1
   autoPlay: 0

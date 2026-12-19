@@ -3934,11 +3934,11 @@ MonoBehaviour:
   selectedSummaryText: {fileID: 331516146}
   noticeText: {fileID: 215881621}
   submitCookingButton: {fileID: 1662568023}
-  judgingSceneName: Evaluation Scene
-  cutSceneName: Minigame_Cut
-  stirFrySceneName: Minigame_StirFry
-  deepFrySceneName: Minigame_DeepFry
-  boilSceneName: Minigame_Boil
+  judgingSceneName: EvaluationScene
+  cutSceneName: CutMinigameScene
+  stirFrySceneName: StirFryMinigameScene
+  deepFrySceneName: 03-3_Frying
+  boilSceneName: BoilMinigameScene
 --- !u!4 &895943001
 Transform:
   m_ObjectHideFlags: 0

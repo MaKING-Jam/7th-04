@@ -9,10 +9,12 @@ public static class GameScenes
 {
     public const string Start = "01-1_Title";             // 01 시작 화면 ("게임 시작" 버튼이 있는 첫 화면)
     public const string Waiting = "02_Lobby";             // 02 미니게임 대기 화면 (TitleUI.nextSceneName과 같게)
-    public const string Kitchen = "KitchenScene";         // 03 요리 화면 (주방)
+    public const string Kitchen = "02_Lobby";             // 03 요리 화면 = 로비(재료·조리 도구 선택). 미니게임이 끝나면 여기로 돌아온다
+    public const string WaitingRoom = "01-2_Waiting";     // 난이도·주제 선택 후 [게임 시작] (전역 7분 타이머 시작)
     public const string CutMinigame = "CutMinigameScene";   // 03-1 자르기·다지기
     public const string StirFryMinigame = "StirFryMinigameScene"; // 03-2 볶기·굽기
     public const string BoilMinigame = "BoilMinigameScene"; // 03-4 삶기·찌기
+    public const string FryingMinigame = "03-3_Frying";     // 03-3 튀기기
     public const string Evaluation = "EvaluationScene";   // 04-0 심사 컷씬 + 04 평가 화면
 
     /// <summary>Build Settings에 있으면 불러오고 true, 없으면 경고만 남기고 false</summary>
