@@ -56,6 +56,41 @@ public class EvaluationManager : MonoBehaviour
     [SerializeField] private float tastingSeconds = 1.5f;
     [SerializeField] private float reactionSeconds = 2f;
 
+    [Header("04-1 결과 발표 (스포트라이트)")]
+    [Tooltip("무대 왼쪽 = 나(유리), 오른쪽 = 라이벌(최구)")]
+    [SerializeField] private Image playerChefImage;
+    [SerializeField] private Image rivalChefImage;
+    [SerializeField] private Sprite playerWaitSprite;
+    [SerializeField] private Sprite playerWinSprite;
+    [SerializeField] private Sprite playerLoseSprite;
+    [SerializeField] private Sprite rivalWaitSprite;
+    [SerializeField] private Sprite rivalWinSprite;
+    [SerializeField] private Sprite rivalLoseSprite;
+    [Tooltip("위쪽 가운데가 피벗인 스포트라이트. x만 움직인다")]
+    [SerializeField] private RectTransform spotlight;
+    [Tooltip("발표 중 무대를 어둡게 하는 검은 막")]
+    [SerializeField] private Image stageDim;
+    [SerializeField, Range(0f, 1f)] private float stageDimAlpha = 0.45f;
+    [SerializeField] private string announceTitle = "결과 발표!";
+    [SerializeField] private string winTitle = "승리!";
+    [SerializeField] private string loseTitle = "패배…";
+    [Tooltip("스포트라이트가 좌우로 오가는 횟수 (마지막에 승자에게 멈춤)")]
+    [SerializeField] private int sweepPasses = 8;
+    [Tooltip("빠르게 오갈 때 한 번 건너가는 시간(초)")]
+    [SerializeField] private float sweepPassSeconds = 0.2f;
+    [Tooltip("마지막 한 번(승자에게 멈출 때) 건너가는 시간(초)")]
+    [SerializeField] private float finalPassSeconds = 0.7f;
+    [SerializeField] private float verdictHoldSeconds = 2.2f;
+    [Tooltip("승패가 나올 때 뜨는 관객 그림 (환호/야유)")]
+    [SerializeField] private Image verdictCrowdImage;
+    [SerializeField] private Sprite crowdCheerSprite;
+    [SerializeField] private Sprite crowdBooSprite;
+
+    [Header("화면 전환")]
+    [Tooltip("결과 발표 → 점수 화면으로 넘어갈 때 어두워졌다 밝아지는 검은 막")]
+    [SerializeField] private Image fadeImage;
+    [SerializeField] private float fadeSeconds = 0.35f;
+
     [Header("04 평가 화면")]
     [SerializeField] private GameObject resultPanel;
     [SerializeField] private Image resultJudgeImage;
@@ -148,6 +183,12 @@ public class EvaluationManager : MonoBehaviour
         SetText(judgeLineText, "");
         SetSprite(judgeImage, judgeIdleSprite);
         SetSprite(resultJudgeImage, judgeIdleSprite);
+        SetSprite(playerChefImage, playerWaitSprite);
+        SetSprite(rivalChefImage, rivalWaitSprite);
+        if (spotlight != null) spotlight.gameObject.SetActive(false);
+        SetAlpha(stageDim, 0f);
+        SetAlpha(fadeImage, 0f);
+        SetActive(verdictCrowdImage != null ? verdictCrowdImage.gameObject : null, false);
     }
 
     private IEnumerator PlaySequence()
@@ -169,10 +210,16 @@ public class EvaluationManager : MonoBehaviour
         }
         yield return Wait(reactionSeconds);
 
-        // 2. 04 평가 화면
+        // 2. 04-1 결과 발표: 무대가 어두워지고 스포트라이트가 좌우로 오가다 승자에게 멈춘다
+        yield return AnnounceWinner(r);
+
+        // 3. 화면 전환 → 04 점수 화면 (승자는 이미 발표됐으니 심사위원 깃발부터 보여 준다)
+        yield return Fade(0f, 1f);
         SetActive(cutscenePanel, false);
         SetActive(resultPanel, true);
-        SetSprite(resultJudgeImage, r.DishIsGood ? judgeHappySprite : judgeCoughSprite);
+        Sprite verdictSprite = r.Win ? judgeWinSprite : judgeLoseSprite;
+        SetSprite(resultJudgeImage, verdictSprite != null ? verdictSprite : (r.DishIsGood ? judgeHappySprite : judgeCoughSprite));
+        yield return Fade(1f, 0f);
         ShowDish(r);
         yield return Wait(rowInterval);
 
@@ -207,20 +254,113 @@ public class EvaluationManager : MonoBehaviour
         }
         yield return Wait(rowInterval);
 
-        // 4. 라이벌 비교 → 승패가 나오는 순간 심사위원이 깃발을 든다
+        // 4. 라이벌 점수 비교
         yield return CountUpRival(r);
-        Sprite verdictSprite = r.Win ? judgeWinSprite : judgeLoseSprite;
-        if (verdictSprite != null)
-        {
-            SetSprite(resultJudgeImage, verdictSprite);
-            if (resultJudgeImage != null && !skipRequested) StartCoroutine(Pop(resultJudgeImage.rectTransform, 0.25f));
-        }
         yield return Wait(rowInterval);
 
         // 5. 버튼
         finished = true;
         if (retryButton != null) retryButton.gameObject.SetActive(true);
         if (exitButton != null) exitButton.gameObject.SetActive(true);
+    }
+
+    /// <summary>스포트라이트가 나 ↔ 라이벌을 빠르게 오가다가 마지막에 느려지며 승자에게 멈춘다</summary>
+    private IEnumerator AnnounceWinner(ScoreBreakdown r)
+    {
+        SetText(cutsceneTitleText, announceTitle);
+        SetText(judgeLineText, "");
+
+        float playerX = playerChefImage != null ? playerChefImage.rectTransform.anchoredPosition.x : -600f;
+        float rivalX = rivalChefImage != null ? rivalChefImage.rectTransform.anchoredPosition.x : 600f;
+        float winnerX = r.Win ? playerX : rivalX;
+
+        // 무대 어둡게
+        float t = 0f;
+        while (t < 0.3f && !skipRequested)
+        {
+            t += Time.deltaTime;
+            SetAlpha(stageDim, Mathf.Lerp(0f, stageDimAlpha, t / 0.3f));
+            yield return null;
+        }
+        SetAlpha(stageDim, stageDimAlpha);
+
+        if (spotlight != null)
+        {
+            // 나에게서 시작해 번갈아 건너간다. 마지막 칸이 승자가 되도록 횟수의 짝/홀을 맞춘다
+            int passes = Mathf.Max(3, sweepPasses);
+            bool endsOnRival = passes % 2 == 1;
+            if (endsOnRival == r.Win) passes++;
+
+            spotlight.gameObject.SetActive(true);
+            float from = playerX;
+            SetSpotlightX(from);
+            for (int i = 0; i < passes && !skipRequested; i++)
+            {
+                float to = from == playerX ? rivalX : playerX;
+                bool last = i == passes - 1;
+                float seconds = last ? finalPassSeconds : (i == passes - 2 ? sweepPassSeconds * 1.8f : sweepPassSeconds);
+                float e = 0f;
+                while (e < seconds && !skipRequested)
+                {
+                    e += Time.deltaTime;
+                    float k = Mathf.Clamp01(e / seconds);
+                    k = last ? 1f - (1f - k) * (1f - k) * (1f - k) : Mathf.SmoothStep(0f, 1f, k); // 마지막은 끝에서 천천히
+                    SetSpotlightX(Mathf.Lerp(from, to, k));
+                    yield return null;
+                }
+                from = to;
+            }
+            SetSpotlightX(winnerX);
+        }
+
+        // 승패 그림 · 제목 · 관객 반응
+        SetSprite(playerChefImage, r.Win ? playerWinSprite : playerLoseSprite);
+        SetSprite(rivalChefImage, r.Win ? rivalLoseSprite : rivalWinSprite);
+        SetText(cutsceneTitleText, r.Win
+            ? $"<color=#{Hex(highlightColor)}>{winTitle}</color>"
+            : $"<color=#{Hex(negativeColor)}>{loseTitle}</color>");
+        Image winner = r.Win ? playerChefImage : rivalChefImage;
+        if (winner != null && !skipRequested) StartCoroutine(Pop(winner.rectTransform, 0.3f));
+        if (verdictCrowdImage != null)
+        {
+            Sprite crowd = r.Win ? crowdCheerSprite : crowdBooSprite;
+            if (crowd != null)
+            {
+                verdictCrowdImage.sprite = crowd;
+                verdictCrowdImage.gameObject.SetActive(true);
+                if (!skipRequested) StartCoroutine(Pop(verdictCrowdImage.rectTransform, 0.25f));
+            }
+        }
+        PlayClip(r.Win ? applauseClip : booClip);
+
+        skipRequested = false; // 발표 화면을 건너뛰어도 승패는 잠깐 보여 준다
+        yield return Wait(verdictHoldSeconds);
+    }
+
+    private void SetSpotlightX(float x)
+    {
+        if (spotlight != null) spotlight.anchoredPosition = new Vector2(x, spotlight.anchoredPosition.y);
+    }
+
+    private IEnumerator Fade(float from, float to)
+    {
+        if (fadeImage == null) yield break;
+        float t = 0f;
+        while (t < fadeSeconds)
+        {
+            t += Time.deltaTime;
+            SetAlpha(fadeImage, Mathf.Lerp(from, to, t / fadeSeconds));
+            yield return null;
+        }
+        SetAlpha(fadeImage, to);
+    }
+
+    private static void SetAlpha(Image image, float alpha)
+    {
+        if (image == null) return;
+        Color c = image.color;
+        image.color = new Color(c.r, c.g, c.b, alpha);
+        image.raycastTarget = false;
     }
 
     private void ShowDish(ScoreBreakdown r)

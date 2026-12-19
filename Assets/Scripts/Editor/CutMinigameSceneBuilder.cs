@@ -98,17 +98,8 @@ public static class CutMinigameSceneBuilder
         TextMeshProUGUI result = MakeText(p, "ResultText", "", 48f, new Vector2(0f, -425f), new Vector2(1200f, 80f), WoodAccent, TextAlignmentOptions.Center, true);
         ApplyOutline(result, Color.white, 1f);
 
-        // 관객 반응 팝업 (우측 상단)
-        Image popup = Box(p, "AudiencePopupBox", new Vector2(700f, 470f), new Vector2(420f, 70f), Green);
-        TextMeshProUGUI popupText = MakeText(popup.transform, "Message", "", 30f, Vector2.zero, new Vector2(400f, 60f), Color.white, TextAlignmentOptions.Center, true);
-        var popupObject = new GameObject("AudiencePopup");
-        var audiencePopup = popupObject.AddComponent<AudiencePopup>();
-        var popupSo = new SerializedObject(audiencePopup);
-        Link(popupSo, "popupRoot", popup.gameObject);
-        Link(popupSo, "background", popup);
-        Link(popupSo, "messageText", popupText);
-        Link(popupSo, "performanceText", performance);
-        popupSo.ApplyModifiedPropertiesWithoutUndo();
+        // 관객 반응 팝업 (우측 상단, 환호/야유 그림)
+        AudiencePopup audiencePopup = MakeAudiencePopup(p, performance);
 
         // 미니게임 연결
         var managerObject = new GameObject("CutMinigame");
