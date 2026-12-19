@@ -33,7 +33,7 @@ public static class BoilMinigameSceneBuilder
         Image perfPill = Box(p, "PerformancePill", new Vector2(-497f, 480f), new Vector2(278f, 58f), Color.white, Ink);
         TextMeshProUGUI performance = MakeText(perfPill.transform, "PerformanceText", "퍼포먼스 점수 0", 28f, Vector2.zero, new Vector2(270f, 50f), Ink, TextAlignmentOptions.Center, true);
 
-        TextMeshProUGUI title = MakeText(p, "Title", "스파게티면 삶기", 56f, new Vector2(0f, 396f), new Vector2(1200f, 90f), Ink, TextAlignmentOptions.Center, true);
+        TextMeshProUGUI title = MakeText(p, "Title", "재료 삶기", 56f, new Vector2(0f, 396f), new Vector2(1200f, 90f), Ink, TextAlignmentOptions.Center, true);
         TextMeshProUGUI instruction = MakeText(p, "Instruction", "떨어지지 말고 올라가세요!  [ A / D ]", 36f, new Vector2(0f, 317f), new Vector2(1200f, 60f), Orange, TextAlignmentOptions.Center, true);
 
         // 미니게임 영역

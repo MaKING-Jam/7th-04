@@ -30,7 +30,7 @@ public static class CutMinigameSceneBuilder
         Image perfPill = Box(p, "PerformancePill", new Vector2(-497f, 480f), new Vector2(278f, 58f), Color.white, Ink);
         TextMeshProUGUI performance = MakeText(perfPill.transform, "PerformanceText", "퍼포먼스 점수 0", 28f, Vector2.zero, new Vector2(270f, 50f), Ink, TextAlignmentOptions.Center, true);
 
-        TextMeshProUGUI title = MakeText(p, "Title", "토마토 자르기", 56f, new Vector2(0f, 396f), new Vector2(1200f, 90f), Ink, TextAlignmentOptions.Center, true);
+        TextMeshProUGUI title = MakeText(p, "Title", "재료 자르기", 56f, new Vector2(0f, 396f), new Vector2(1200f, 90f), Ink, TextAlignmentOptions.Center, true);
         TextMeshProUGUI instruction = MakeText(p, "Instruction", "크기에 맞춰 자르세요!  [ 마우스 드래그 ]", 36f, new Vector2(0f, 317f), new Vector2(1200f, 60f), Orange, TextAlignmentOptions.Center, true);
 
         // 도마 (미니게임 영역)
