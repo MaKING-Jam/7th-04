@@ -9,6 +9,9 @@ public class WaitingScreenManager : MonoBehaviour
 {
     public static MinigameType? PendingMinigameType { get; set; }
 
+    // 선택한 재료를 다음 미니게임 씬에서도 사용할 수 있도록 보관
+    public static Ingredient? PendingIngredient { get; private set; }
+
     [Serializable]
     public struct IngredientSpriteEntry
     {
@@ -46,11 +49,11 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private Button submitCookingButton;
 
     [Header("씬 이름 (Build Settings 등록)")]
-    [SerializeField] private string judgingSceneName = "04_Judging";
-    [SerializeField] private string cutSceneName = "Minigame_Cut";
-    [SerializeField] private string stirFrySceneName = "Minigame_StirFry";
-    [SerializeField] private string deepFrySceneName = "Minigame_DeepFry";
-    [SerializeField] private string boilSceneName = "Minigame_Boil";
+    [SerializeField] private string judgingSceneName = "Evaluation Scene";
+    [SerializeField] private string cutSceneName = "Cut Minigame Scene";
+    [SerializeField] private string stirFrySceneName = "Stir Fry Minigame Scene";
+    [SerializeField] private string deepFrySceneName = "03-3_Frying";
+    [SerializeField] private string boilSceneName = "Boil Minigame Scene";
 
     private static readonly Ingredient[] AllTenIngredients =
     {
@@ -86,6 +89,7 @@ public class WaitingScreenManager : MonoBehaviour
 
         ClearSessionSelection();
         PendingMinigameType = null;
+        PendingIngredient = null;
 
         InitTimer(roundDurationSeconds);
 
@@ -158,6 +162,7 @@ public class WaitingScreenManager : MonoBehaviour
 
     private void BindEvents()
     {
+        // 레시피북은 기존 RecipeBookPopup 구현을 그대로 사용
         recipeBookButton?.onClick.AddListener(() => recipeBookPopup?.Open());
         submitCookingButton?.onClick.AddListener(OnSubmitCookingClicked);
 
@@ -205,6 +210,7 @@ public class WaitingScreenManager : MonoBehaviour
         var currentList = new List<Ingredient>(GameSession.SelectedIngredients);
         foreach (Ingredient existing in currentList)
             GameSession.DeselectIngredient(existing);
+
         selectedIngredient = null;
     }
 
@@ -239,7 +245,10 @@ public class WaitingScreenManager : MonoBehaviour
             return;
         }
 
+        // 선택 재료와 도구 종류를 정적 프로퍼티에 저장해 씬 전환 후에도 유지
+        PendingIngredient = selectedIngredient.Value;
         PendingMinigameType = toolType;
+
         LoadSceneSafe(sceneName);
     }
 
@@ -265,6 +274,9 @@ public class WaitingScreenManager : MonoBehaviour
             submitCookingButton.interactable = false;
 
         PendingMinigameType = null;
+        // 심사 씬에서 선택 재료를 확인할 수 있도록 PendingIngredient는 유지
+        PendingIngredient = selectedIngredient;
+
         LoadSceneSafe(judgingSceneName);
     }
 
