@@ -9,6 +9,10 @@ public class RecipeBookPopup : MonoBehaviour
     [SerializeField] private GameObject popupRoot;
     [SerializeField] private Button closeButton;
 
+    [Header("다음 페이지")]
+    [SerializeField] private Button nextPageButton;
+    [SerializeField] private GameObject nextPagePopup;
+
     [Header("안내 텍스트")]
     [SerializeField] private TextMeshProUGUI difficultyInfoText;
     [SerializeField] private TextMeshProUGUI footerHintText;
@@ -31,6 +35,9 @@ public class RecipeBookPopup : MonoBehaviour
         if (closeButton != null)
             closeButton.onClick.AddListener(Close);
 
+        if (nextPageButton != null)
+            nextPageButton.onClick.AddListener(GoToNextPage);
+
         if (popupRoot != null)
             popupRoot.SetActive(false);
     }
@@ -47,6 +54,15 @@ public class RecipeBookPopup : MonoBehaviour
     {
         if (popupRoot != null)
             popupRoot.SetActive(false);
+    }
+
+    private void GoToNextPage()
+    {
+        if (popupRoot != null)
+            popupRoot.SetActive(false);
+
+        if (nextPagePopup != null)
+            nextPagePopup.SetActive(true);
     }
 
     public void Refresh()
