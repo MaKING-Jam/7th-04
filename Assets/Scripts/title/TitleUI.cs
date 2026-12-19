@@ -16,13 +16,13 @@ public class TitleUI : MonoBehaviour
 
     public void StartGame()
     {
-        if (Application.CanStreamedLevelBeLoaded(nextSceneName))
+        if (Application.CanStreamedLevelBeLoaded("01-2_Waiting"))
         {
-            SceneManager.LoadScene(nextSceneName);
+            SceneManager.LoadScene("01-2_Waiting");
         }
         else
         {
-            Debug.LogWarning($"[TitleUI] '{nextSceneName}' 씬이 아직 없거나 Build Settings에 없습니다. (시작 버튼 동작 확인 완료)");
+            Debug.LogWarning($"01-2_Waiting '{nextSceneName}' 씬이 Build Settings에 없습니다.");
         }
     }
 }
