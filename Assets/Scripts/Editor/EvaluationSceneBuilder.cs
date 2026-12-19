@@ -33,6 +33,7 @@ public static class EvaluationSceneBuilder
         Sprite[] yuri = { LoadSprite(Art + "chef_yuri_wait.png"), LoadSprite(Art + "chef_yuri_win.png"), LoadSprite(Art + "chef_yuri_lose.png") };
         Sprite[] choigu = { LoadSprite(Art + "chef_choigu_wait.png"), LoadSprite(Art + "chef_choigu_win.png"), LoadSprite(Art + "chef_choigu_lose.png") };
         Sprite spotlightArt = LoadSprite(Art + "spotlight.png");
+        Sprite dishFailed = LoadPixelSprite(Art + "dish_failed.png"); // 시간 초과 시 망한 요리
 
         Transform root = BeginScene(ScenePath, "평가 화면", out Scene scene);
         if (root == null) return;
@@ -134,6 +135,7 @@ public static class EvaluationSceneBuilder
         Link(so, "judgeLineText", judgeLine);
         Link(so, "resultPanel", result);
         Link(so, "dishImage", dish);
+        Link(so, "timeUpDishSprite", dishFailed);
         Link(so, "dishText", dishText);
         Link(so, "recipeRow.label", recipe.label);
         Link(so, "recipeRow.value", recipe.value);
@@ -161,5 +163,19 @@ public static class EvaluationSceneBuilder
         TextMeshProUGUI l = MakeText(card, name + "Label", label, 30f, new Vector2(-90f, y), new Vector2(680f, 50f), Ink, TextAlignmentOptions.Left);
         TextMeshProUGUI v = MakeText(card, name + "Value", "", 32f, new Vector2(330f, y), new Vector2(160f, 50f), Ink, TextAlignmentOptions.Right, true);
         return (l, v);
+    }
+
+    /// <summary>도트 그림은 흐려지지 않게 Point 필터로 불러온다 (파일이 없으면 null)</summary>
+    private static Sprite LoadPixelSprite(string path)
+    {
+        if (!System.IO.File.Exists(path)) return null;
+        Sprite sprite = LoadSprite(path);
+        if (AssetImporter.GetAtPath(path) is TextureImporter importer && importer.filterMode != FilterMode.Point)
+        {
+            importer.filterMode = FilterMode.Point;
+            importer.SaveAndReimport();
+            sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+        return sprite;
     }
 }
