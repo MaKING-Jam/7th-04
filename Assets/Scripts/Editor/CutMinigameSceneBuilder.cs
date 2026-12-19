@@ -99,6 +99,7 @@ public static class CutMinigameSceneBuilder
         Link(so, "timerText", timer);
         Link(so, "resultText", result);
         Link(so, "audiencePopup", audiencePopup);
+        MakeResultBanner(p, so);
         if (background != null) so.FindProperty("trailColor").colorValue = Color.white; // 주황 칼 자국은 나무 도마에 묻혀서 흰색으로
         so.ApplyModifiedPropertiesWithoutUndo();
 

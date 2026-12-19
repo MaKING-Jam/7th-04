@@ -62,6 +62,7 @@ public class CutMinigame : MonoBehaviour, IMinigame
     [SerializeField] private TMP_Text mistakeText;
     [SerializeField] private TMP_Text timerText;
     [SerializeField] private TMP_Text resultText;
+    [SerializeField] private ResultBanner resultBanner = new ResultBanner();
     [SerializeField] private AudiencePopup audiencePopup;
 
     [Header("색")]
@@ -110,6 +111,7 @@ public class CutMinigame : MonoBehaviour, IMinigame
 
     private void Start()
     {
+        resultBanner.Hide();
         if (!GameSession.HasData && useSampleDataWhenEmpty)
         {
             GameSession.StartNewRound(Difficulty.Normal);
@@ -291,7 +293,8 @@ public class CutMinigame : MonoBehaviour, IMinigame
         if (success) Applause(successApplausePoints, "완벽해요! 관객 박수");
         GameSession.RecordMinigame(ingredient, MinigameType.Cut, success);
         if (hintRoutine != null) StopCoroutine(hintRoutine);
-        SetText(resultText, message);
+        SetText(resultText, resultBanner.DetailText(success, message));
+        StartCoroutine(resultBanner.Show(success));
         RefreshUI();
 
         yield return new WaitForSeconds(endDelaySeconds);

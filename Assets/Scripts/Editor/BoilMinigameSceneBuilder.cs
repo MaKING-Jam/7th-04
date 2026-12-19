@@ -12,11 +12,15 @@ using static SceneBuilderUtil;
 public static class BoilMinigameSceneBuilder
 {
     private const string ScenePath = "Assets/Scenes/" + GameScenes.BoilMinigame + ".unity";
+    private const string Art = SpriteFolder + "minigame/";
 
     [MenuItem("Tools/요리왕/삶기 미니게임 씬 만들기")]
     public static void Build()
     {
         Sprite background = LoadSprite(SpriteFolder + "minigame/boil_background.png"); // 없으면 단색 배경
+        // 냄비 그림 (재료별 보글보글 2장 + 넘침)
+        Sprite[] pasta = { LoadSprite(Art + "pot_pasta_1.png"), LoadSprite(Art + "pot_pasta_2.png"), LoadSprite(Art + "pot_pasta_overflow.png") };
+        Sprite[] rice = { LoadSprite(Art + "pot_rice_1.png"), LoadSprite(Art + "pot_rice_2.png"), LoadSprite(Art + "pot_rice_overflow.png") };
         Transform root = BeginScene(ScenePath, "삶기 미니게임", out Scene scene);
         if (root == null) return;
 
@@ -38,6 +42,12 @@ public static class BoilMinigameSceneBuilder
         Transform a = area.transform;
         Image pot = Box(a, "Pot", new Vector2(-255f, 0f), new Vector2(446f, 296f), Color.white, Muted);
         MakeText(pot.transform, "Placeholder", "냄비", 30f, Vector2.zero, new Vector2(420f, 60f), Muted);
+        if (pasta[0] != null)
+        {
+            ApplySprite(pot, pasta[0]);
+            pot.rectTransform.sizeDelta = new Vector2(580f, 385f); // 그림 비율 그대로 1.3배 (나무판 영역 안)
+            pot.raycastTarget = false;
+        }
 
         Image bar = Box(a, "TemperatureBar", new Vector2(192f, 0f), new Vector2(81f, 401f), Color.white, Ink);
         Image zone = Box(bar.transform, "Zone", Vector2.zero, new Vector2(70f, 100f), new Color(0.45f, 0.78f, 0.55f));
@@ -77,6 +87,12 @@ public static class BoilMinigameSceneBuilder
         Link(so, "zoneImage", zone);
         Link(so, "marker", marker.rectTransform);
         Link(so, "pot", pot.rectTransform);
+        Link(so, "potImage", pot);
+        SerializedProperty looks = so.FindProperty("potLooks");
+        looks.arraySize = 0;
+        AddPotLook(looks, Ingredient.SpaghettiNoodle, pasta);
+        AddPotLook(looks, Ingredient.Rice, rice);
+        MakeResultBanner(p, so);
         Link(so, "titleText", title);
         Link(so, "instructionText", instruction);
         Link(so, "progressText", progress);
@@ -88,5 +104,19 @@ public static class BoilMinigameSceneBuilder
 
         EndScene(scene, ScenePath, gameObject,
             $"[삶기 미니게임] {ScenePath} 생성 완료. 재생 후 A/D로 온도를 조절해 보세요.");
+    }
+
+    /// <summary>potLooks 배열에 재료 하나 추가 (frames = 보글보글1, 보글보글2, 넘침). 그림이 없으면 건너뜀</summary>
+    private static void AddPotLook(SerializedProperty looks, Ingredient ingredient, Sprite[] frames)
+    {
+        if (frames[0] == null) return;
+        looks.arraySize++;
+        SerializedProperty look = looks.GetArrayElementAtIndex(looks.arraySize - 1);
+        look.FindPropertyRelative("ingredient").intValue = (int)ingredient;
+        SerializedProperty boil = look.FindPropertyRelative("boilFrames");
+        boil.arraySize = frames[1] != null ? 2 : 1;
+        boil.GetArrayElementAtIndex(0).objectReferenceValue = frames[0];
+        if (frames[1] != null) boil.GetArrayElementAtIndex(1).objectReferenceValue = frames[1];
+        look.FindPropertyRelative("overflow").objectReferenceValue = frames[2];
     }
 }

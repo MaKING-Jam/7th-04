@@ -164,6 +164,29 @@ public static class SceneBuilderUtil
         text.fontSharedMaterial = material;
     }
 
+    /// <summary>
+    /// 미니게임 가운데에 뜨는 성공/실패 배너를 만들고 미니게임의 resultBanner 필드에 연결한다 (꺼 둔 상태로 시작).
+    /// 그림이 없으면 만들지 않는다.
+    /// </summary>
+    public static void MakeResultBanner(Transform parent, SerializedObject minigame)
+    {
+        Sprite success = LoadSprite(SpriteFolder + "minigame/banner_success.png");
+        Sprite fail = LoadSprite(SpriteFolder + "minigame/banner_fail.png");
+        if (success == null && fail == null) return;
+
+        float aspect = success != null ? success.rect.width / success.rect.height : 5f;
+        Image banner = Box(parent, "ResultBanner", new Vector2(0f, 15f), new Vector2(150f * aspect, 150f), Color.white);
+        banner.sprite = success != null ? success : fail;
+        banner.preserveAspect = true;
+        banner.raycastTarget = false;
+        banner.transform.SetAsLastSibling(); // 다른 UI 위에 보이게
+        banner.gameObject.SetActive(false);
+
+        Link(minigame, "resultBanner.image", banner);
+        Link(minigame, "resultBanner.successSprite", success);
+        Link(minigame, "resultBanner.failSprite", fail);
+    }
+
     /// <summary>그림 버튼. 누르면 pressed 그림으로 바뀐다. 그림이 없으면 단색 버튼</summary>
     public static Button SpriteButton(Transform parent, string name, string label, Vector2 position, Vector2 size,
         Sprite normal, Sprite pressed, Color fallbackBackground, Color labelColor, Color? fallbackOutline = null)
