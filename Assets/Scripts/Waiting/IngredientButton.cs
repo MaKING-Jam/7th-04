@@ -50,6 +50,6 @@ public class IngredientButton : MonoBehaviour
         if (selectedBadge != null)
             selectedBadge.SetActive(selected);
 
-        transform.localScale = selected ? Vector3.one * 1.07f : Vector3.one;
+        transform.localScale = selected ? Vector3.one * 1.10f : Vector3.one;
     }
 }
