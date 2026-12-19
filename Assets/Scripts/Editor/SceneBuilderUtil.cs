@@ -156,7 +156,9 @@ public static class SceneBuilderUtil
         }
 
         string folder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(font)).Replace('\\', '/');
-        string path = $"{folder}/{font.name} - Outline.mat";
+        // 흰 테두리는 "- Outline.mat", 다른 색은 색 이름을 붙여 따로 (같은 파일을 덮어써 다른 글자 테두리가 바뀌지 않게)
+        string suffix = color == Color.white ? "" : " " + ColorUtility.ToHtmlStringRGB(color);
+        string path = $"{folder}/{font.name} - Outline{suffix}.mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (material == null)
         {
