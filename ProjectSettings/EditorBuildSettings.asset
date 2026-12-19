@@ -23,4 +23,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CutMinigameScene.unity
     guid: 3f9e4a65cac624abdadc038a9c7a4bb7
+  - enabled: 1
+    path: Assets/Scenes/StirFryMinigameScene.unity
+    guid: ffc360f1e7c02457d88da127a70fe101
   m_configObjects: {}
