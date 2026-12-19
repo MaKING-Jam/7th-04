@@ -7,8 +7,8 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class GameScenes
 {
-    public const string Start = "StartScene";             // 01 시작 화면
-    public const string Waiting = "WaitingScene";         // 02 미니게임 대기 화면
+    public const string Start = "01_Title";               // 01 시작 화면 (PR #3)
+    public const string Waiting = "02_Lobby";             // 02 미니게임 대기 화면 (TitleUI.nextSceneName과 같게)
     public const string Kitchen = "KitchenScene";         // 03 요리 화면 (주방)
     public const string BoilMinigame = "BoilMinigameScene"; // 03-4 삶기·찌기
     public const string Evaluation = "EvaluationScene";   // 04-0 심사 컷씬 + 04 평가 화면

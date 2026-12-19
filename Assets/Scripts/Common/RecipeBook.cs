@@ -14,6 +14,7 @@ public enum CutStyle
 /// - 햄버거: 불고기버거 / 새우버거
 /// - 샐러드: 채소 샐러드 / 달걀 샐러드 / 새우튀김 샐러드
 /// - 스파게티: 토마토 스파게티 / 해산물 스파게티
+/// 버섯은 빠지고, 번은 손질 없이 넣는 재료로 햄버거에만 들어간다 (팀 논의 반영).
 /// 재료별 손질 미니게임은 요리 종류마다 정해져 있다. 레시피가 바뀌면 여기만 고치면 된다.
 /// </summary>
 public static class RecipeBook
@@ -54,15 +55,15 @@ public static class RecipeBook
         new Recipe(Dish.Sushi, "계란초밥", Ingredient.Rice, Ingredient.Egg),
         new Recipe(Dish.Sushi, "새우초밥", Ingredient.Rice, Ingredient.Shrimp),
 
-        new Recipe(Dish.Burger, "불고기버거", Ingredient.Meat, Ingredient.Tomato, Ingredient.Lettuce),
-        new Recipe(Dish.Burger, "새우버거", Ingredient.Shrimp, Ingredient.Tomato, Ingredient.Lettuce),
+        new Recipe(Dish.Burger, "불고기버거", Ingredient.Bun, Ingredient.Meat, Ingredient.Tomato, Ingredient.Lettuce),
+        new Recipe(Dish.Burger, "새우버거", Ingredient.Bun, Ingredient.Shrimp, Ingredient.Tomato, Ingredient.Lettuce),
 
         new Recipe(Dish.Salad, "채소 샐러드", Ingredient.Lettuce, Ingredient.Tomato),
         new Recipe(Dish.Salad, "달걀 샐러드", Ingredient.Lettuce, Ingredient.Tomato, Ingredient.Egg),
         new Recipe(Dish.Salad, "새우튀김 샐러드", Ingredient.Lettuce, Ingredient.Tomato, Ingredient.Shrimp),
 
-        new Recipe(Dish.Spaghetti, "토마토 스파게티", Ingredient.SpaghettiNoodle, Ingredient.Tomato, Ingredient.Mushroom, Ingredient.TomatoSauce),
-        new Recipe(Dish.Spaghetti, "해산물 스파게티", Ingredient.SpaghettiNoodle, Ingredient.Shrimp, Ingredient.Fish, Ingredient.Mushroom, Ingredient.TomatoSauce),
+        new Recipe(Dish.Spaghetti, "토마토 스파게티", Ingredient.SpaghettiNoodle, Ingredient.Tomato, Ingredient.TomatoSauce),
+        new Recipe(Dish.Spaghetti, "해산물 스파게티", Ingredient.SpaghettiNoodle, Ingredient.Shrimp, Ingredient.Fish, Ingredient.TomatoSauce),
     };
 
     /// <summary>요리 종류별 재료 손질 순서 (한 재료에 미니게임이 여러 개일 수 있음)</summary>
@@ -80,6 +81,7 @@ public static class RecipeBook
         {
             Dish.Burger, new Dictionary<Ingredient, Step[]>
             {
+                { Ingredient.Bun, new Step[0] }, // 번: 손질 없이 넣기만 함
                 { Ingredient.Meat, new[] { new Step(Ingredient.Meat, MinigameType.StirFry) } },
                 { Ingredient.Tomato, new[] { new Step(Ingredient.Tomato, MinigameType.Cut) } },
                 { Ingredient.Lettuce, new[] { new Step(Ingredient.Lettuce, MinigameType.Cut) } },
@@ -100,7 +102,6 @@ public static class RecipeBook
             {
                 { Ingredient.SpaghettiNoodle, new[] { new Step(Ingredient.SpaghettiNoodle, MinigameType.Boil) } },
                 { Ingredient.Tomato, new[] { new Step(Ingredient.Tomato, MinigameType.Cut) } },
-                { Ingredient.Mushroom, new[] { new Step(Ingredient.Mushroom, MinigameType.Cut) } },
                 { Ingredient.Fish, new[] { new Step(Ingredient.Fish, MinigameType.Cut) } },
                 { Ingredient.Shrimp, new[] { new Step(Ingredient.Shrimp, MinigameType.Cut, CutStyle.HeadAndTail) } },
                 // 마지막에 소스를 뿌리며 볶기
@@ -118,10 +119,9 @@ public static class RecipeBook
     };
 
     /// <summary>
-    /// 따로 손질하지 않고 넣기만 하는 재료 (선택 개수 2~4개에 세지 않음).
-    /// 번을 추가하기로 하면 여기에 넣으면 된다.
+    /// 따로 손질하지 않고 넣기만 하는 재료 (선택 개수 2~4개에 세지 않음): 소스, 번
     /// </summary>
-    public static bool IsFree(Ingredient ingredient) => ingredient == Ingredient.TomatoSauce;
+    public static bool IsFree(Ingredient ingredient) => ingredient == Ingredient.TomatoSauce || ingredient == Ingredient.Bun;
 
     public static List<Recipe> GetRecipes(Dish dish)
     {
@@ -153,18 +153,26 @@ public static class RecipeBook
     /// <summary>이 재료가 이 요리 종류의 어느 레시피에라도 들어가는지</summary>
     public static bool Contains(Dish dish, Ingredient ingredient) => GetIngredients(dish).Contains(ingredient);
 
-    /// <summary>이 재료를 이 요리에서 어떻게 손질하는지 (순서대로). 요리에 안 쓰는 재료면 기본 미니게임 1개</summary>
+    /// <summary>
+    /// 이 재료를 이 요리에서 어떻게 손질하는지 (순서대로). 번처럼 손질이 없으면 빈 배열.
+    /// 요리에 안 쓰는 재료면 기본 미니게임 1개 (번은 어디서든 손질 없음)
+    /// </summary>
     public static IReadOnlyList<Step> GetSteps(Dish dish, Ingredient ingredient)
     {
         if (Cooking.TryGetValue(dish, out Dictionary<Ingredient, Step[]> map) && map.TryGetValue(ingredient, out Step[] steps))
         {
             return steps;
         }
+        if (ingredient == Ingredient.Bun) return new Step[0];
         return new[] { new Step(ingredient, DefaultMinigame(ingredient)) };
     }
 
-    /// <summary>첫 번째 손질 미니게임</summary>
-    public static MinigameType GetMinigame(Dish dish, Ingredient ingredient) => GetSteps(dish, ingredient)[0].Minigame;
+    /// <summary>첫 번째 손질 미니게임 (손질이 없는 재료면 기본값)</summary>
+    public static MinigameType GetMinigame(Dish dish, Ingredient ingredient)
+    {
+        IReadOnlyList<Step> steps = GetSteps(dish, ingredient);
+        return steps.Count > 0 ? steps[0].Minigame : DefaultMinigame(ingredient);
+    }
 
     private static MinigameType DefaultMinigame(Ingredient ingredient) => ingredient switch
     {
