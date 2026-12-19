@@ -75,7 +75,7 @@ public static class EvaluationSceneBuilder
         performanceNote.gameObject.SetActive(false);
         rivalNote.gameObject.SetActive(false);
 
-        GameObject applause = MakeText(result.transform, "ApplauseEffect", "짝짝짝!", 56f, new Vector2(-720f, 440f), new Vector2(400f, 90f), Green, TextAlignmentOptions.Center, true).gameObject;
+        // "짝짝짝!" 글자는 화면에서 뺐다 (박수 소리는 그대로). 박수 연출(꽃가루 등)이 생기면 applauseEffect 칸에 넣으면 된다
         GameObject boo = MakeText(result.transform, "BooEffect", "우우~", 56f, new Vector2(720f, 440f), new Vector2(400f, 90f), Red, TextAlignmentOptions.Center, true).gameObject;
 
         // 버튼 그림 비율(839×302)에 맞춘 크기
@@ -114,7 +114,6 @@ public static class EvaluationSceneBuilder
         Link(so, "crowdText", crowd);
         Link(so, "rivalCompareText", rival);
         Link(so, "audioSource", audio);
-        Link(so, "applauseEffect", applause);
         Link(so, "booEffect", boo);
         Link(so, "retryButton", retry);
         Link(so, "exitButton", exit);
