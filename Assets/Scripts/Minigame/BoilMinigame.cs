@@ -72,6 +72,13 @@ public class BoilMinigame : MonoBehaviour
     [Header("테스트")]
     [Tooltip("이 씬만 단독 실행했을 때 샘플 데이터로 채운다")]
     [SerializeField] private bool useSampleDataWhenEmpty = true;
+    [Tooltip("A/D 대신 자동으로 불을 조절한다 (시연·테스트 영상용)")]
+    [SerializeField] private bool autoPlay;
+    [Tooltip("자동 플레이 중 일부러 손을 떼는 구간(초). 야유 연출을 보여 주기 위함. (0,0)이면 실수 없음")]
+    [SerializeField] private Vector2 autoPlayMistakeWindow = new Vector2(6.5f, 10f);
+
+    /// <summary>데모 녹화 메뉴가 켜는 자동 플레이 스위치</summary>
+    public static bool ForceAutoPlay;
 
     private Ingredient ingredient;
     private DifficultyTuning tuning;
@@ -86,7 +93,10 @@ public class BoilMinigame : MonoBehaviour
     private int booCount;
     private bool playing;
     private bool finished;
+    private float playSeconds;
     private Vector2 potOrigin;
+
+    public bool IsFinished => finished;
 
     public float HoldSeconds => holdSeconds;
     public bool IsInZone => Mathf.Abs(temperature - zoneCenter) <= tuning.zoneSize * 0.5f;
@@ -135,6 +145,7 @@ public class BoilMinigame : MonoBehaviour
         if (tickGlobalTimer && playing) GameSession.TickTimer(Time.deltaTime);
         if (playing)
         {
+            playSeconds += Time.deltaTime;
             StepHeat(Time.deltaTime);
             StepZone(Time.deltaTime);
             StepRules(Time.deltaTime);
@@ -144,8 +155,16 @@ public class BoilMinigame : MonoBehaviour
 
     private void StepHeat(float dt)
     {
-        bool hotter = Input.GetKey(KeyCode.D);
-        bool cooler = Input.GetKey(KeyCode.A);
+        bool hotter, cooler;
+        if (autoPlay || ForceAutoPlay)
+        {
+            AutoPilot(out hotter, out cooler);
+        }
+        else
+        {
+            hotter = Input.GetKey(KeyCode.D);
+            cooler = Input.GetKey(KeyCode.A);
+        }
 
         if (hotter && !cooler) velocity += heatAcceleration * dt;
         else if (cooler && !hotter) velocity -= heatAcceleration * dt;
@@ -159,6 +178,21 @@ public class BoilMinigame : MonoBehaviour
             temperature = Mathf.Clamp01(temperature);
             velocity = 0f;
         }
+    }
+
+    /// <summary>
+    /// 자동 플레이: 0.3초 뒤 온도를 예측해서 구간 가운데보다 낮으면 D, 많이 높으면 A를 누른 것처럼 처리.
+    /// 실수 구간에서는 아무것도 안 눌러 온도가 떨어지게 둔다.
+    /// </summary>
+    private void AutoPilot(out bool hotter, out bool cooler)
+    {
+        hotter = false;
+        cooler = false;
+        if (playSeconds > autoPlayMistakeWindow.x && playSeconds < autoPlayMistakeWindow.y) return;
+
+        float predicted = temperature + velocity * 0.3f;
+        hotter = predicted < zoneCenter - 0.02f;
+        cooler = predicted > zoneCenter + 0.06f;
     }
 
     private void StepZone(float dt)
