@@ -14,7 +14,7 @@ public static class StirFryMinigameSceneBuilder
 {
     private const string ScenePath = "Assets/Scenes/" + GameScenes.StirFryMinigame + ".unity";
     private const string Art = SpriteFolder + "minigame/";
-    private const string StirArt = Art + "stirfry/"; // 팬·불꽃 에셋 자리 (pan_idle.png, pan_toss.png, flame.png, stove.png)
+    private const string StirArt = Art + "stirfry/"; // pan_idle.png, pan_toss.png, fire.png, smoke.png, stove.png
 
     [MenuItem("Tools/요리왕/볶기 미니게임 씬 만들기")]
     public static void Build()
@@ -25,7 +25,8 @@ public static class StirFryMinigameSceneBuilder
         Sprite keyPressed = LoadSprite(Art + "heat/key_pressed.png", new Vector4(24f, 24f, 24f, 24f));
         Sprite panIdle = LoadSpriteIfExists(StirArt + "pan_idle.png");
         Sprite panToss = LoadSpriteIfExists(StirArt + "pan_toss.png");
-        Sprite flameArt = LoadSpriteIfExists(StirArt + "flame.png");
+        Sprite flameArt = LoadSpriteIfExists(StirArt + "fire.png");
+        Sprite smokeArt = LoadSpriteIfExists(StirArt + "smoke.png");
         Sprite stoveArt = LoadSpriteIfExists(StirArt + "stove.png");
 
         Transform root = BeginScene(ScenePath, "볶기 미니게임", out Scene scene);
@@ -50,36 +51,27 @@ public static class StirFryMinigameSceneBuilder
             label != null ? Cream : Orange, TextAlignmentOptions.Center, true);
 
         // ── 가스레인지 + 팬 (가운데) ──
+        // 가스레인지(384×168) 1.4배, 그 위에 팬(528×320, 평소·토스 그림이 같은 캔버스) 1.4배.
+        // 팬 피벗 = 팬 몸통 바닥 가운데(그림의 x 36%, 아래에서 5%) → 가스레인지 화구 위에 올리고, 토스할 때 이 점을 축으로 기운다
         Image stove = stoveArt != null
-            ? SpriteBox(p, "Stove", new Vector2(0f, -95f), stoveArt, new Vector2(520f, 170f))
-            : Box(p, "Stove", new Vector2(0f, -95f), new Vector2(460f, 120f), new Color(0.3f, 0.15f, 0.12f), Ink);
+            ? SpriteBox(p, "Stove", new Vector2(0f, -140f), stoveArt, new Vector2(538f, 235f))
+            : Box(p, "Stove", new Vector2(0f, -140f), new Vector2(460f, 120f), new Color(0.3f, 0.15f, 0.12f), Ink);
         if (stoveArt == null) MakeText(stove.transform, "Placeholder", "가스레인지", 26f, Vector2.zero, new Vector2(400f, 50f), Cream);
+        stove.preserveAspect = stoveArt != null;
         stove.raycastTarget = false;
 
         Image pan = panIdle != null
-            ? SpriteBox(p, "Pan", new Vector2(0f, 60f), panIdle, new Vector2(900f, 340f))
-            : Box(p, "Pan", new Vector2(0f, 60f), new Vector2(760f, 260f), Placeholder, Muted);
+            ? SpriteBox(p, "Pan", Vector2.zero, panIdle, new Vector2(740f, 448f))
+            : Box(p, "Pan", Vector2.zero, new Vector2(760f, 260f), Placeholder, Muted);
         if (panIdle == null) MakeText(pan.transform, "Placeholder", "프라이팬 (에셋 자리)", 32f, Vector2.zero, new Vector2(700f, 60f), Muted);
         pan.preserveAspect = panIdle != null;
         pan.raycastTarget = false;
-        pan.rectTransform.pivot = new Vector2(0.35f, 0.3f); // 손잡이 반대쪽 아래를 축으로 들리게 (토스 연출)
+        pan.rectTransform.pivot = panIdle != null ? new Vector2(0.36f, 0.05f) : new Vector2(0.35f, 0.3f);
+        pan.rectTransform.anchoredPosition = new Vector2(0f, -55f);
 
-        GameObject flame = null;
-        if (flameArt != null)
-        {
-            Image flameImage = SpriteBox(p, "Flame", new Vector2(-120f, 80f), flameArt, new Vector2(760f, 420f));
-            flameImage.preserveAspect = true;
-            flame = flameImage.gameObject;
-            flame.SetActive(false);
-        }
-        else
-        {
-            // 불꽃 그림 전까지: 성공할 때 잠깐 뜨는 글자
-            TextMeshProUGUI flameText = MakeText(p, "Flame", "화르륵!", 64f, new Vector2(-330f, 170f), new Vector2(400f, 100f), new Color(1f, 0.55f, 0.1f), TextAlignmentOptions.Center, true);
-            ApplyOutline(flameText, Color.white, 1f);
-            flame = flameText.gameObject;
-            flame.SetActive(false);
-        }
+        // 불꽃(성공) · 연기(실패): 팬 왼쪽에 겹쳐서 (420×308 1.35배). 없으면 글자로 대신
+        GameObject flame = MakeEffect(p, "Flame", flameArt, "화르륵!", new Color(1f, 0.55f, 0.1f));
+        GameObject smoke = MakeEffect(p, "Smoke", smokeArt, "치이익…", new Color(0.55f, 0.5f, 0.6f));
 
         // ── 타이밍 막대 + 스페이스 키캡 ──
         Image track = SlicedBox(p, "Track", new Vector2(-150f, -322f), new Vector2(1240f, 96f), label, new Color(0.25f, 0.05f, 0.08f));
@@ -117,6 +109,7 @@ public static class StirFryMinigameSceneBuilder
         Link(so, "panIdleSprite", panIdle);
         Link(so, "panTossSprite", panToss);
         Link(so, "flame", flame);
+        Link(so, "smoke", smoke);
         Link(so, "spaceKeyImage", spaceKey);
         Link(so, "spaceKeyLabel", spaceText.rectTransform);
         Link(so, "keyNormalSprite", keyNormal);
@@ -134,6 +127,26 @@ public static class StirFryMinigameSceneBuilder
 
         EndScene(scene, ScenePath, managerObject,
             $"[볶기 미니게임] {ScenePath} 생성 완료. 재생 후 주황 선이 초록 구간에 오면 스페이스바를 눌러 보세요.");
+    }
+
+    /// <summary>성공·실패 효과 (그림이 있으면 그림, 없으면 글자). 꺼 둔 상태로 만든다</summary>
+    private static GameObject MakeEffect(Transform parent, string name, Sprite art, string fallbackText, Color fallbackColor)
+    {
+        GameObject effect;
+        if (art != null)
+        {
+            Image image = SpriteBox(parent, name, new Vector2(-220f, 110f), art, new Vector2(567f, 416f));
+            image.preserveAspect = true;
+            effect = image.gameObject;
+        }
+        else
+        {
+            TextMeshProUGUI text = MakeText(parent, name, fallbackText, 64f, new Vector2(-330f, 170f), new Vector2(400f, 100f), fallbackColor, TextAlignmentOptions.Center, true);
+            ApplyOutline(text, Color.white, 1f);
+            effect = text.gameObject;
+        }
+        effect.SetActive(false);
+        return effect;
     }
 
     /// <summary>아직 없는 에셋은 경고 없이 null (자리표시로 만든다)</summary>

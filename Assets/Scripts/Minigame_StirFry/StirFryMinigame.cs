@@ -9,7 +9,7 @@ using UnityEngine.UI;
 /// - 구간 밖에서 누르면 실패 → 관객 야유. 성공 5번이면 완료, 실패 3번이 쌓이거나 시간이 다 되면 실패.
 /// - 한 번 성공할 때마다 초록 구간이 다른 자리로 옮겨 간다.
 /// - 난이도가 오를수록 구간이 좁아지고 선이 빨라진다. 중부터 선 속도가 들쭉날쭉, 상은 구간도 움직이고 선이 가끔 방향을 확 바꾼다 (표시가 헷갈려짐).
-/// 팬·불꽃 그림은 에셋이 오면 Inspector의 Pan Idle / Pan Toss Sprite, Flame 칸에 넣는다 (없으면 자리표시 + 움직임 연출만).
+/// 팬 그림: 평소 pan_idle, 성공 = pan_toss + 불꽃, 실패 = pan_toss + 연기 (그림이 없으면 자리표시 + 움직임 연출만).
 /// </summary>
 public class StirFryMinigame : MonoBehaviour, IMinigame
 {
@@ -61,10 +61,12 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
     [SerializeField] private Image panImage;
     [Tooltip("평소 팬 그림")]
     [SerializeField] private Sprite panIdleSprite;
-    [Tooltip("성공했을 때 잠깐 보이는 팬 그림 (재료가 튀어 오르는 그림). 비우면 움직임만")]
+    [Tooltip("스페이스를 눌렀을 때 잠깐 보이는 팬 그림 (재료가 튀어 오르는 그림). 성공·실패 모두. 비우면 움직임만")]
     [SerializeField] private Sprite panTossSprite;
     [Tooltip("성공했을 때 잠깐 켜지는 불꽃 (비우면 없음)")]
     [SerializeField] private GameObject flame;
+    [Tooltip("실패했을 때 잠깐 켜지는 연기 (비우면 없음)")]
+    [SerializeField] private GameObject smoke;
     [SerializeField] private float tossSeconds = 0.45f;
 
     [Header("스페이스 키캡")]
@@ -150,6 +152,7 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
             panImage.color = Color.white;
         }
         if (flame != null) flame.SetActive(false);
+        if (smoke != null) smoke.SetActive(false);
 
         pointerPos = 0f;
         PlaceZone(firstTime: true);
@@ -249,7 +252,7 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
             Applause(hitApplausePoints, "좋아요! 관객 박수");
             FlashZone(zoneHitColor);
             if (panRoutine != null) StopCoroutine(panRoutine);
-            panRoutine = StartCoroutine(Toss());
+            panRoutine = StartCoroutine(Toss(success: true));
             if (successes >= requiredSuccesses) StartCoroutine(Finish(true, "성공!"));
             else PlaceZone(firstTime: false);
         }
@@ -260,7 +263,7 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
             FlashZone(zoneMissColor);
             ShowHint("초록 구간에서 눌러요!");
             if (panRoutine != null) StopCoroutine(panRoutine);
-            panRoutine = StartCoroutine(Shake());
+            panRoutine = StartCoroutine(Toss(success: false));
             if (fails >= maxFails) StartCoroutine(Finish(false, $"실패… {maxFails}번 놓쳤어요"));
         }
     }
@@ -311,12 +314,16 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
 
     // ───── 연출 ─────
 
-    /// <summary>성공: 팬이 살짝 들렸다 기울며 내려온다 (토스 그림·불꽃이 있으면 그동안 보여 줌)</summary>
-    private IEnumerator Toss()
+    /// <summary>
+    /// 스페이스를 누르면 팬이 재료를 띄운 그림(pan_toss)으로 바뀐다.
+    /// 성공: 불꽃 + 팬이 살짝 들렸다 기울며 내려옴 / 실패: 연기 + 팬이 좌우로 덜컹
+    /// </summary>
+    private IEnumerator Toss(bool success)
     {
         if (pan == null) yield break;
         if (panImage != null && panTossSprite != null) panImage.sprite = panTossSprite;
-        if (flame != null) flame.SetActive(true);
+        if (flame != null) flame.SetActive(success);
+        if (smoke != null) smoke.SetActive(!success);
 
         float t = 0f;
         while (t < tossSeconds)
@@ -324,30 +331,31 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
             t += Time.deltaTime;
             float k = Mathf.Clamp01(t / tossSeconds);
             float lift = Mathf.Sin(k * Mathf.PI);
-            pan.anchoredPosition = panOrigin + new Vector2(0f, 45f * lift);
-            pan.localEulerAngles = new Vector3(0f, 0f, 10f * lift);
+            if (success)
+            {
+                pan.anchoredPosition = panOrigin + new Vector2(0f, 35f * lift);
+                pan.localEulerAngles = new Vector3(0f, 0f, 8f * lift);
+            }
+            else
+            {
+                pan.anchoredPosition = panOrigin + new Vector2(Mathf.Sin(t * 70f) * 12f * (1f - k), 0f);
+            }
             yield return null;
         }
-        pan.anchoredPosition = panOrigin;
-        pan.localEulerAngles = Vector3.zero;
-        if (panImage != null && panIdleSprite != null) panImage.sprite = panIdleSprite;
-        if (flame != null) flame.SetActive(false);
+        ResetPan();
         panRoutine = null;
     }
 
-    /// <summary>실패: 팬이 좌우로 덜컹</summary>
-    private IEnumerator Shake()
+    private void ResetPan()
     {
-        if (pan == null) yield break;
-        float t = 0f;
-        while (t < 0.35f)
+        if (pan != null)
         {
-            t += Time.deltaTime;
-            pan.anchoredPosition = panOrigin + new Vector2(Mathf.Sin(t * 70f) * 12f * (1f - t / 0.35f), 0f);
-            yield return null;
+            pan.anchoredPosition = panOrigin;
+            pan.localEulerAngles = Vector3.zero;
         }
-        pan.anchoredPosition = panOrigin;
-        panRoutine = null;
+        if (panImage != null && panIdleSprite != null) panImage.sprite = panIdleSprite;
+        if (flame != null) flame.SetActive(false);
+        if (smoke != null) smoke.SetActive(false);
     }
 
     private void FlashZone(Color color)
