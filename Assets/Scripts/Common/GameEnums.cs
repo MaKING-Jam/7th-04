@@ -16,7 +16,7 @@ public enum Ingredient
     Meat,            // 고기
     Tomato,          // 토마토
     Lettuce,         // 양상추
-    Mushroom,        // 버섯
+    Bun,             // 번
     Egg,             // 달걀
     Fish,            // 생선
     Shrimp,          // 새우
@@ -59,7 +59,7 @@ public static class GameText
         Ingredient.Meat => "고기",
         Ingredient.Tomato => "토마토",
         Ingredient.Lettuce => "양상추",
-        Ingredient.Mushroom => "버섯",
+        Ingredient.Bun => "번",
         Ingredient.Egg => "달걀",
         Ingredient.Fish => "생선",
         Ingredient.Shrimp => "새우",
