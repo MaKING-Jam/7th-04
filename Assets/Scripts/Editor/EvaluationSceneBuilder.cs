@@ -51,8 +51,9 @@ public static class EvaluationSceneBuilder
         TextMeshProUGUI total = MakeText(c, "TotalValue", "", 44f, new Vector2(270f, -105f), new Vector2(280f, 60f), Orange, TextAlignmentOptions.Right, true);
         TextMeshProUGUI crowd = MakeText(c, "CrowdText", "", 30f, new Vector2(0f, -160f), new Vector2(820f, 50f), Green, TextAlignmentOptions.Left, true);
 
-        Image rivalBox = Box(result.transform, "RivalCompare", new Vector2(231f, -293f), new Vector2(581f, 81f), LightBlue, Blue);
-        TextMeshProUGUI rival = MakeText(rivalBox.transform, "RivalCompareText", "", 32f, Vector2.zero, new Vector2(560f, 70f), Ink, TextAlignmentOptions.Center, true);
+        Image rivalBox = Box(result.transform, "RivalCompare", new Vector2(300f, -293f), new Vector2(720f, 81f), LightBlue, Blue);
+        TextMeshProUGUI rival = MakeText(rivalBox.transform, "RivalCompareText", "", 30f, Vector2.zero, new Vector2(700f, 70f), Ink, TextAlignmentOptions.Center, true);
+        rival.enableWordWrapping = false;
         MakeText(result.transform, "RivalNote", "라이벌 요리 퀄리티는 난이도에 따라 달라져요. 어려운 요리로 퍼포먼스를 노리다 실수하면 질 수 있어요.",
             22f, new Vector2(540f, -360f), new Vector2(1200f, 40f), Muted, TextAlignmentOptions.Left);
 
