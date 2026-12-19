@@ -21,7 +21,6 @@ public class GlobalTimeUp : MonoBehaviour
 
     [SerializeField] private float noticeSeconds = 1.8f;
     [SerializeField] private string noticeTitle = "시간 종료!";
-    [SerializeField] private string noticeDetail = "제한 시간 7분이 모두 지났어요\n남은 조리는 취소되고 0점 처리됩니다";
 
     private GameSessionManager subscribed;
     private bool wasRunning;
@@ -145,10 +144,8 @@ public class GlobalTimeUp : MonoBehaviour
         card = cardGo.GetComponent<RectTransform>();
         card.sizeDelta = new Vector2(1400, 500);
 
-        TMP_Text title = MakeText(card, noticeTitle, 170, new Color(1f, 0.33f, 0.28f), new Vector2(0, 70), 230);
+        TMP_Text title = MakeText(card, noticeTitle, 190, new Color(1f, 0.33f, 0.28f), Vector2.zero, 260);
         AddBorder(title, new Color(0.25f, 0.05f, 0.05f), 0.6f);
-        TMP_Text detail = MakeText(card, noticeDetail, 52, Color.white, new Vector2(0, -130), 160);
-        AddBorder(detail, new Color(0.1f, 0.1f, 0.1f), 0.4f);
         return root;
     }
 
