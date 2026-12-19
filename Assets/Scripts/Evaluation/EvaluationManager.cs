@@ -53,6 +53,12 @@ public class EvaluationManager : MonoBehaviour
     [SerializeField] private string tastingTitle = "심사위원 시식 중…";
     [SerializeField] private string goodLine = "\"음~ 훌륭하군!\"";
     [SerializeField] private string badLine = "\"콜록콜록…\"";
+    [Header("시간 초과 (전역 7분 타이머 종료)")]
+    [SerializeField] private string timeUpTitle = "시간 종료!";
+    [SerializeField] private string timeUpLine = "\"시간이 다 됐는데… 요리가 없잖아!\"";
+    [SerializeField] private string timeUpDishLine = "시간 초과 · 요리를 완성하지 못했어요\n<size=80%>모든 점수 0점 처리</size>";
+    [Tooltip("시간 초과일 때 요리 사진 칸에 보여 줄 망한 요리 그림")]
+    [SerializeField] private Sprite timeUpDishSprite;
     [SerializeField] private float tastingSeconds = 1.5f;
     [SerializeField] private float reactionSeconds = 2f;
 
@@ -124,8 +130,8 @@ public class EvaluationManager : MonoBehaviour
     [Header("버튼")]
     [SerializeField] private Button retryButton;
     [SerializeField] private Button exitButton;
-    [SerializeField] private string retrySceneName = GameScenes.Waiting;
-    [SerializeField] private string exitSceneName = GameScenes.Start;
+    [Tooltip("다시하기: \"게임 시작\" 버튼이 있는 첫 화면으로")]
+    [SerializeField] private string restartSceneName = GameScenes.Start;
 
     [Header("테스트")]
     [Tooltip("이 씬만 단독 실행했을 때 샘플 데이터로 채운다")]
@@ -135,6 +141,9 @@ public class EvaluationManager : MonoBehaviour
     private bool finished;
 
     public ScoreBreakdown Result { get; private set; }
+
+    /// <summary>점수 화면 연출이 끝나 버튼까지 나왔는지 (데모 녹화가 끝을 알 때 쓴다)</summary>
+    public bool IsFinished => finished;
 
     private void Awake()
     {
@@ -151,6 +160,7 @@ public class EvaluationManager : MonoBehaviour
 
         Result = ScoreCalculator.Calculate(scoreSettings);
         ResetView();
+        if (Result.TimedOut) SetText(cutsceneTitleText, timeUpTitle);
         StartCoroutine(PlaySequence());
     }
 
@@ -197,7 +207,14 @@ public class EvaluationManager : MonoBehaviour
 
         // 1. 04-0 심사 컷씬
         yield return Wait(tastingSeconds);
-        if (r.DishIsGood)
+        if (r.TimedOut)
+        {
+            // 완성된 요리가 없다: 심사위원이 당황(기침 포즈)하고 바로 결과 발표로
+            SetJudge(judgeCoughSprite, "Cough", coughClip);
+            SetText(judgeLineText, timeUpLine);
+            if (judgeImage != null && !skipRequested) StartCoroutine(Shake(judgeImage.rectTransform, 0.5f, 12f));
+        }
+        else if (r.DishIsGood)
         {
             SetJudge(judgeHappySprite, "Eat", eatClip);
             SetText(judgeLineText, goodLine);
@@ -365,6 +382,20 @@ public class EvaluationManager : MonoBehaviour
 
     private void ShowDish(ScoreBreakdown r)
     {
+        if (r.TimedOut)
+        {
+            if (dishImage != null && timeUpDishSprite != null)
+            {
+                dishImage.sprite = timeUpDishSprite;
+                dishImage.color = Color.white;
+                dishImage.preserveAspect = true;
+                SetText(dishText, ""); // 망한 요리 그림이 설명을 대신한다 (글자가 접시를 가리지 않게)
+                return;
+            }
+            SetText(dishText, timeUpDishLine);
+            return;
+        }
+
         if (dishImage != null && dishSprites != null)
         {
             DishSprite match = null;
@@ -494,18 +525,23 @@ public class EvaluationManager : MonoBehaviour
         if (text != null) text.text = value;
     }
 
-    /// <summary>다시하기 → 02 대기 화면 (난이도 유지)</summary>
+    /// <summary>다시하기 → "게임 시작" 버튼이 있는 첫 화면 (01-1_Title). 한 판의 기록과 전역 타이머를 처음 상태로</summary>
     public void Retry()
     {
         GameSession.StartNewRound(GameSession.Difficulty);
-        GameScenes.TryLoad(retrySceneName);
+        GameSessionManager session = GameSessionManager.Instance;
+        if (session != null)
+        {
+            session.StopGlobalTimer();
+            session.remainingSeconds = session.totalDurationSeconds;
+        }
+        GameScenes.TryLoad(restartSceneName);
     }
 
-    /// <summary>나가기 → 01 시작 화면</summary>
+    /// <summary>나가기 → 게임 종료 (에디터에서는 재생 정지)</summary>
     public void Exit()
     {
-        GameSession.StartNewRound(GameSession.Difficulty);
-        GameScenes.TryLoad(exitSceneName);
+        GameScenes.QuitGame();
     }
 
     /// <summary>평가 씬만 단독으로 테스트할 때 쓰는 가짜 한 판</summary>
