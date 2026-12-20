@@ -420,7 +420,8 @@ public class EvaluationManager : MonoBehaviour
             }
 
             string missing = r.MissingIngredients.Count > 0
-                ? string.Join(", ", r.MissingIngredients.ConvertAll(i => i.ToKorean()))
+                ? string.Join(", ", r.MissingIngredients.ConvertAll(i =>
+                    GameSession.UncookedIngredients.Contains(i) ? $"{i.ToKorean()}(조리 안 함)" : i.ToKorean()))
                 : "일부 재료";
             string line = $"{incompleteDishLine}\n<color=#{Hex(negativeColor)}>빠진 재료: {missing}</color>";
             if (r.WrongIngredients.Count > 0)

@@ -53,6 +53,9 @@ public static class GameSession
 
     public static readonly List<MinigameResult> MinigameResults = new List<MinigameResult>();
 
+    /// <summary>고르기만 하고 조리하지 않은 채 제출한 재료 (요리에는 안 들어가고, 미완성 요리의 "빠진 재료"로 감점)</summary>
+    public static readonly List<Ingredient> UncookedIngredients = new List<Ingredient>();
+
     /// <summary>퍼포먼스 점수 (관객 박수는 +, 야유는 −). 음수가 될 수 있다</summary>
     public static int PerformanceScore { get; private set; }
     public static int ApplauseCount { get; private set; }
@@ -101,6 +104,7 @@ public static class GameSession
         HiddenIngredients.Clear();
         SelectedIngredients.Clear();
         MinigameResults.Clear();
+        UncookedIngredients.Clear();
         PerformanceScore = 0;
         ApplauseCount = 0;
         BooCount = 0;

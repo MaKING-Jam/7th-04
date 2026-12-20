@@ -151,6 +151,14 @@ public static class ScoreCalculator
         //    맞는 재료보다 엉뚱한 재료가 같거나 많으면 그 레시피로 볼 수 없다 → 정체불명의 요리 (주제 요리 기준으로 다시 판정)
         //    예) 계란·쌀·면·양상추 → 계란초밥과 2개만 겹치고 2개는 엉뚱함 → 정체불명의 요리
         // 1) 후보 레시피 탐색 + 누락/엉뚱한 재료 판정
+        // 레시피와 정확히 같지 않으면: 고른 재료가 전부 어떤 레시피 안에 들어 있고 몇 개만 빠졌는지 본다.
+        // 그렇다면 "그 요리를 만들다 재료를 빠뜨린(또는 조리하지 않은) 미완성 요리"로 처리한다.
+        // 예) 주제 초밥, 쌀만 조리하고 계란은 조리 안 함 → 계란초밥 미완성 (빠진 재료: 계란)
+        if (b.MadeRecipe == null)
+        {
+            b.MadeRecipe = FindIncompleteCandidate(b.TargetDish);
+        }
+
         int matched = SplitIngredients(b.MadeRecipe, b.TargetDish, b.WrongIngredients);
         bool hasTooManyWrong = b.MadeRecipe != null && b.WrongIngredients.Count >= matched;
 
@@ -264,6 +272,42 @@ public static class ScoreCalculator
         b.DishIsGood = b.Win;
 
         return b;
+    }
+
+    /// <summary>
+    /// 고른 재료가 모두 들어 있는(엉뚱한 재료 없이 몇 개만 빠진) 레시피. 주제 요리를 먼저, 그다음 빠진 재료가 적은 순.
+    /// 없으면 null (엉뚱한 재료가 섞였으면 정체불명의 요리)
+    /// </summary>
+    private static RecipeBook.Recipe FindIncompleteCandidate(Dish target)
+    {
+        List<Ingredient> selected = GameSession.SelectedIngredients;
+        if (selected.Count == 0) return null;
+
+        RecipeBook.Recipe best = null;
+        int bestMissing = int.MaxValue;
+        bool bestIsTarget = false;
+        int bestUncooked = -1;
+        foreach (RecipeBook.Recipe recipe in RecipeBook.AllRecipes)
+        {
+            var needed = new List<Ingredient>(recipe.Ingredients);
+            if (!selected.TrueForAll(needed.Contains)) continue;
+            int missing = needed.Count - selected.Count;
+            bool isTarget = recipe.Dish == target;
+            // 조리 안 하고 제출한 재료가 들어가는 레시피를 우선 (그 재료를 넣으려던 요리로 본다)
+            int uncooked = GameSession.UncookedIngredients.FindAll(needed.Contains).Count;
+            bool better = best == null
+                || (isTarget && !bestIsTarget)
+                || (isTarget == bestIsTarget && uncooked > bestUncooked)
+                || (isTarget == bestIsTarget && uncooked == bestUncooked && missing < bestMissing);
+            if (better)
+            {
+                best = recipe;
+                bestMissing = missing;
+                bestIsTarget = isTarget;
+                bestUncooked = uncooked;
+            }
+        }
+        return best;
     }
 
     /// <summary>

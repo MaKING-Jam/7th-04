@@ -392,7 +392,13 @@ public class WaitingScreenManager : MonoBehaviour
         }
 
         // 고르기만 하고 조리하지 않은 재료는 넣지 않는다 (조리를 마친 재료만 요리에 들어감).
+        // 대신 "조리 안 한 재료"로 기록해 두면 심사에서 미완성 요리의 빠진 재료로 감점된다.
         // 번처럼 손질이 없는 재료는 고르는 순간 이미 요리에 들어가 있다.
+        GameSession.UncookedIngredients.Clear();
+        if (selectedIngredient.HasValue && !CookedIngredients.Contains(selectedIngredient.Value))
+        {
+            GameSession.UncookedIngredients.Add(selectedIngredient.Value);
+        }
         SubmitAndMoveToJudging();
     }
 
