@@ -20,6 +20,9 @@ public class SoundFx : MonoBehaviour
     private AudioSource loop;
     private Coroutine fadeRoutine;
 
+    // 드럼롤이 나오는 동안 잠시 멈춘 배경음 (드럼롤이 끝나면 다시 재생)
+    private readonly System.Collections.Generic.List<AudioSource> pausedMusic = new System.Collections.Generic.List<AudioSource>();
+
     private static SoundFx Instance
     {
         get
@@ -110,6 +113,7 @@ public class SoundFx : MonoBehaviour
             fx.fadeRoutine = null;
         }
         if (fx.loop.isPlaying && fx.loop.clip == clip) return;
+        fx.PauseMusic();
         fx.loop.clip = clip;
         fx.loop.volume = volume;
         fx.loop.Play();
@@ -118,7 +122,12 @@ public class SoundFx : MonoBehaviour
     /// <summary>반복 재생 멈춤. fadeSeconds 동안 줄어들며 꺼진다</summary>
     public static void StopLoop(float fadeSeconds = 0.25f)
     {
-        if (instance == null || !instance.loop.isPlaying) return;
+        if (instance == null) return;
+        if (!instance.loop.isPlaying)
+        {
+            instance.ResumeMusic();
+            return;
+        }
         if (instance.fadeRoutine != null) instance.StopCoroutine(instance.fadeRoutine);
         instance.fadeRoutine = instance.StartCoroutine(instance.FadeOut(fadeSeconds));
     }
@@ -136,5 +145,30 @@ public class SoundFx : MonoBehaviour
         loop.Stop();
         loop.volume = start;
         fadeRoutine = null;
+        ResumeMusic();
+    }
+
+    /// <summary>지금 반복 재생 중인 다른 소리(배경음 BGM 등)를 잠시 멈춘다</summary>
+    private void PauseMusic()
+    {
+        foreach (AudioSource source in FindObjectsOfType<AudioSource>())
+        {
+            if (source == loop || source == oneShot) continue;
+            if (source.isPlaying && source.loop)
+            {
+                source.Pause();
+                pausedMusic.Add(source);
+            }
+        }
+    }
+
+    /// <summary>드럼롤 때문에 멈췄던 배경음을 다시 재생</summary>
+    private void ResumeMusic()
+    {
+        foreach (AudioSource source in pausedMusic)
+        {
+            if (source != null) source.UnPause();
+        }
+        pausedMusic.Clear();
     }
 }
