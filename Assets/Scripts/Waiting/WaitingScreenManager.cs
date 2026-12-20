@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -43,6 +44,18 @@ public class WaitingScreenManager : MonoBehaviour
     [SerializeField] private Button deepFryToolButton;
     [SerializeField] private Button boilToolButton;
 
+    [Header("조리 도구 클릭 이미지")]
+    [SerializeField] private Sprite cutToolClickedSprite;
+    [SerializeField] private Sprite stirFryToolClickedSprite;
+    [SerializeField] private Sprite deepFryToolClickedSprite;
+    [SerializeField] private Sprite boilToolClickedSprite;
+    [SerializeField, Min(0f)] private float toolClickPreviewSeconds = 0.25f;
+
+    [Header("하단 접시 이미지")]
+    [SerializeField] private Image plateImage;
+    [SerializeField] private Sprite plateBeforeCookingSprite;
+    [SerializeField] private Sprite plateAfterCookingSprite;
+
     [Header("하단 선택 상태 & 요리 제출")]
     [SerializeField] private TextMeshProUGUI selectedSummaryText;
     [SerializeField] private TextMeshProUGUI noticeText;
@@ -76,6 +89,7 @@ public class WaitingScreenManager : MonoBehaviour
     private float activeDurationSeconds;
     private bool isTimerRunning;
     private bool isSubmitted;
+    private bool isLaunchingMinigame;
 
     private bool HasSingleSelection => selectedIngredient.HasValue;
 
@@ -134,6 +148,7 @@ public class WaitingScreenManager : MonoBehaviour
         BindEvents();
         InitIngredientShelf();
         RefreshAll();
+        RefreshPlateSprite();
     }
 
     private void Update()
@@ -212,10 +227,14 @@ public class WaitingScreenManager : MonoBehaviour
         recipeBookButton?.onClick.AddListener(() => recipeBookPopup?.Open());
         submitCookingButton?.onClick.AddListener(OnSubmitCookingClicked);
 
-        cutToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.Cut, cutSceneName));
-        stirFryToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.StirFry, stirFrySceneName));
-        deepFryToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.DeepFry, deepFrySceneName));
-        boilToolButton?.onClick.AddListener(() => OnToolClicked(MinigameType.Boil, boilSceneName));
+        cutToolButton?.onClick.AddListener(() => OnToolClicked(
+            MinigameType.Cut, cutSceneName, cutToolButton, cutToolClickedSprite));
+        stirFryToolButton?.onClick.AddListener(() => OnToolClicked(
+            MinigameType.StirFry, stirFrySceneName, stirFryToolButton, stirFryToolClickedSprite));
+        deepFryToolButton?.onClick.AddListener(() => OnToolClicked(
+            MinigameType.DeepFry, deepFrySceneName, deepFryToolButton, deepFryToolClickedSprite));
+        boilToolButton?.onClick.AddListener(() => OnToolClicked(
+            MinigameType.Boil, boilSceneName, boilToolButton, boilToolClickedSprite));
     }
 
     private void InitIngredientShelf()
@@ -238,6 +257,17 @@ public class WaitingScreenManager : MonoBehaviour
     {
         RefreshHeader();
         RefreshSelectionUI();
+    }
+
+    private void RefreshPlateSprite()
+    {
+        if (plateImage == null) return;
+
+        bool hasCooked = GameSession.MinigameResults.Count > 0;
+
+        plateImage.sprite = hasCooked
+            ? plateAfterCookingSprite
+            : plateBeforeCookingSprite;
     }
 
     private void RefreshHeader()
@@ -295,9 +325,9 @@ public class WaitingScreenManager : MonoBehaviour
         RefreshSelectionUI();
     }
 
-    private void OnToolClicked(MinigameType toolType, string sceneName)
+    private void OnToolClicked(MinigameType toolType, string sceneName, Button clickedButton, Sprite clickedSprite)
     {
-        if (isSubmitted) return;
+        if (isSubmitted || isLaunchingMinigame) return;
 
         if (!HasSingleSelection)
         {
@@ -317,12 +347,35 @@ public class WaitingScreenManager : MonoBehaviour
             return;
         }
 
+        // 씬 이름이 잘못된 경우에는 버튼 이미지나 실행 상태를 변경하지 않는다.
+        if (!Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            SetNotice($"Build Settings에 '{sceneName}' 씬이 없습니다.");
+            return;
+        }
+
         // 선택 재료와 도구 종류를 저장해 씬 전환 후에도 유지 (미니게임은 GameSession.CurrentIngredient를 읽는다)
         PendingIngredient = ingredient;
         PendingMinigameType = toolType;
         GameSession.CurrentIngredient = ingredient;
 
-        LoadSceneSafe(sceneName);
+        // 클릭한 버튼의 스프라이트를 잠깐 보여 준 다음 미니게임 씬으로 이동한다.
+        isLaunchingMinigame = true;
+        Image buttonImage = clickedButton != null ? clickedButton.image : null;
+        if (buttonImage != null && clickedSprite != null)
+            buttonImage.sprite = clickedSprite;
+        else if (clickedSprite == null)
+            Debug.LogWarning($"{toolType} 클릭 스프라이트가 Inspector에 연결되지 않았습니다.", this);
+
+        StartCoroutine(LoadMinigameAfterPreview(sceneName));
+    }
+
+    private IEnumerator LoadMinigameAfterPreview(string sceneName)
+    {
+        if (toolClickPreviewSeconds > 0f)
+            yield return new WaitForSecondsRealtime(toolClickPreviewSeconds);
+
+        SceneManager.LoadScene(sceneName);
     }
 
     private void OnSubmitCookingClicked()
