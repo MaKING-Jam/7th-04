@@ -15207,7 +15207,7 @@ MonoBehaviour:
   - 03-3_Frying
   - 03-4BoilMinigameScene
   destroyOnLoadScenes:
-  - 01-1_Title
+  - 04_EvaluationScene
   defaultVolume: 1
   quietVolume: 0.3
   fadeDuration: 0.5
