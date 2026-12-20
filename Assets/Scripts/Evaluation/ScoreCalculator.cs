@@ -52,6 +52,12 @@ public class ScoreSettings
     [Tooltip("레시피 점수가 이 값 이상이면 퀄리티 ★★★")]
     public int greatDishThreshold = 70;
 
+    [Header("미완성 요리 감점")]
+    [Tooltip("재료 누락(미완성)일 때 총점에서 깎을 기본 감점")]
+    public int incompleteDishPenalty = 25;
+    [Tooltip("빠진 재료 1개당 추가로 깎을 감점")]
+    public int missingIngredientPenalty = 10;
+
     public int RivalBase(Difficulty difficulty) => difficulty switch
     {
         Difficulty.Easy => rivalEasy,
@@ -72,11 +78,19 @@ public class ScoreBreakdown
     /// <summary>완성된 요리(없으면 주제 요리)에 안 맞는 엉뚱한 재료 → 1개당 감점</summary>
     public readonly List<Ingredient> WrongIngredients = new List<Ingredient>();
 
+    /// <summary>레시피에 필요한데 빠진 재료 (미완성 판정용)</summary>
+    public readonly List<Ingredient> MissingIngredients = new List<Ingredient>();
+
     /// <summary>엉뚱한 재료가 너무 많아 어떤 레시피로도 볼 수 없는 "정체불명의 요리"</summary>
     public bool MysteryDish;
 
+    /// <summary>레시피 후보에 근접했지만 재료를 빼먹어 완성되지 못한 상태</summary>
+    public bool IncompleteDish;
+
     /// <summary>레시피북과 정확히 일치</summary>
     public bool ExactRecipe;
+
+    public int IncompletePenalty;
 
     public int RecipeScore;
     public int HiddenBonus;
@@ -130,18 +144,47 @@ public static class ScoreCalculator
         // 1) 엉뚱한 재료 판정: 완성된 레시피에 없는 재료.
         //    맞는 재료보다 엉뚱한 재료가 같거나 많으면 그 레시피로 볼 수 없다 → 정체불명의 요리 (주제 요리 기준으로 다시 판정)
         //    예) 계란·쌀·면·양상추 → 계란초밥과 2개만 겹치고 2개는 엉뚱함 → 정체불명의 요리
+        // 1) 후보 레시피 탐색 + 누락/엉뚱한 재료 판정
         int matched = SplitIngredients(b.MadeRecipe, b.TargetDish, b.WrongIngredients);
-        if (b.MadeRecipe != null && b.WrongIngredients.Count >= matched)
+        bool hasTooManyWrong = b.MadeRecipe != null && b.WrongIngredients.Count >= matched;
+
+        if (b.MadeRecipe == null || hasTooManyWrong)
         {
-            b.MysteryDish = true;
+            if (GameSession.SelectedIngredients.Count > 0)
+            {
+                b.MysteryDish = true;
+            }
             b.MadeRecipe = null;
             b.MadeDish = Dish.None;
             SplitIngredients(null, b.TargetDish, b.WrongIngredients);
         }
-        else if (b.MadeRecipe == null && GameSession.SelectedIngredients.Count > 0)
+        else
         {
-            b.MysteryDish = true;
+            // 후보 레시피의 필수 재료 중 빠진 것이 있는지 확인
+            foreach (Ingredient req in b.MadeRecipe.Ingredients)
+            {
+                if (!GameSession.SelectedIngredients.Contains(req))
+                {
+                    b.MissingIngredients.Add(req);
+                }
+            }
+
+            // 재료를 빼먹었으면 "완성된 요리"가 아니라 미완성(엉망) 요리로 처리
+            if (b.MissingIngredients.Count > 0)
+            {
+                b.IncompleteDish = true;
+                b.MadeDish = Dish.None;
+            }
         }
+
+        // 미완성 요리 감점 (퍼포먼스가 높아도 패널티가 반영되도록 Total에서 차감)
+        if (b.IncompleteDish)
+        {
+            b.IncompletePenalty = s.incompleteDishPenalty
+                + b.MissingIngredients.Count * s.missingIngredientPenalty;
+        }
+
+        
 
         // 레시피 점수: 맞는 재료 +, 엉뚱한 재료 − (+ 요리 일치 + 미니게임 결과)
         int recipe = 0;
@@ -170,8 +213,16 @@ public static class ScoreCalculator
         }
         b.RecipeScore = Mathf.Max(0, recipe);
 
-        // 2) 히든 재료 보너스
-        b.HiddenBonus = b.UsedHiddenIngredients.Count * s.hiddenIngredientBonus;
+        // 2) 히든 재료 보너스 (미완성 요리는 0 처리)
+        if (b.IncompleteDish)
+        {
+            b.UsedHiddenIngredients.Clear();
+            b.HiddenBonus = 0;
+        }
+        else
+        {
+            b.HiddenBonus = b.UsedHiddenIngredients.Count * s.hiddenIngredientBonus;
+        }
 
         // 3) 퍼포먼스 (음수 가능)
         b.PerformanceScore = Mathf.Clamp(
@@ -184,7 +235,7 @@ public static class ScoreCalculator
             : 0f;
         b.TimeBonus = Mathf.RoundToInt(ratio * s.timeBonusMax);
 
-        b.Total = b.RecipeScore + b.HiddenBonus + b.PerformanceScore + b.TimeBonus;
+        b.Total = b.RecipeScore + b.HiddenBonus + b.PerformanceScore + b.TimeBonus - b.IncompletePenalty;
         // 피그마 04-0: 레시피 점수에 따라 먹기 / 기침
         b.DishIsGood = b.RecipeScore >= s.goodDishThreshold;
         b.DishQuality = b.RecipeScore >= s.greatDishThreshold ? 3 : b.DishIsGood ? 2 : 1;

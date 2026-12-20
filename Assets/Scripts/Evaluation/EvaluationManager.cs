@@ -62,6 +62,11 @@ public class EvaluationManager : MonoBehaviour
     [SerializeField] private float tastingSeconds = 1.5f;
     [SerializeField] private float reactionSeconds = 2f;
 
+    [Header("미완성 요리 (재료 누락)")]
+    [Tooltip("레시피 재료를 빼먹었을 때 보여 줄 엉망 음식 그림 (정체불명 그림과 분리)")]
+    [SerializeField] private Sprite incompleteDishSprite;
+    [SerializeField] private string incompleteDishLine = "미완성 요리 · 재료가 빠졌어요!";
+
     [Header("04-1 결과 발표 (스포트라이트)")]
     [Tooltip("무대 왼쪽 = 나(유리), 오른쪽 = 라이벌(최구)")]
     [SerializeField] private Image playerChefImage;
@@ -389,13 +394,68 @@ public class EvaluationManager : MonoBehaviour
                 dishImage.sprite = timeUpDishSprite;
                 dishImage.color = Color.white;
                 dishImage.preserveAspect = true;
-                SetText(dishText, ""); // 망한 요리 그림이 설명을 대신한다 (글자가 접시를 가리지 않게)
+                SetText(dishText, "");
                 return;
             }
             SetText(dishText, timeUpDishLine);
             return;
         }
 
+        
+
+        // 1) 재료를 빼먹은 미완성 요리 (완성 요리/정체불명과 분리)
+        if (r.IncompleteDish)
+        {
+            if (dishImage != null)
+            {
+                Sprite targetSprite = incompleteDishSprite != null ? incompleteDishSprite : timeUpDishSprite;
+                if (targetSprite != null)
+                {
+                    dishImage.sprite = targetSprite;
+                    dishImage.color = Color.white;
+                    dishImage.preserveAspect = true;
+                }
+            }
+
+            string missing = r.MissingIngredients.Count > 0
+                ? string.Join(", ", r.MissingIngredients.ConvertAll(i => i.ToKorean()))
+                : "일부 재료";
+            string line = $"{incompleteDishLine}\n<color=#{Hex(negativeColor)}>빠진 재료: {missing}</color>";
+            if (r.WrongIngredients.Count > 0)
+            {
+                string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
+                line += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
+            }
+
+            if (r.IncompletePenalty > 0)
+            {
+                line += $"\n<color=#{Hex(negativeColor)}>미완성 감점: −{r.IncompletePenalty}점</color>";
+            }
+            SetText(dishText, line);
+            return;
+        }
+
+        // 2) 레시피 없는 정체불명 요리
+        if (r.MysteryDish)
+        {
+            if (dishImage != null && timeUpDishSprite != null)
+            {
+                dishImage.sprite = timeUpDishSprite;
+                dishImage.color = Color.white;
+                dishImage.preserveAspect = true;
+            }
+
+            string line = "정체불명의 요리 · 레시피에 없는 조합이에요";
+            if (r.WrongIngredients.Count > 0)
+            {
+                string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
+                line += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
+            }
+            SetText(dishText, line);
+            return;
+        }
+
+        // 3) 완성된 요리
         if (dishImage != null && dishSprites != null)
         {
             DishSprite match = null;
@@ -409,28 +469,21 @@ public class EvaluationManager : MonoBehaviour
             {
                 dishImage.sprite = match.sprite;
                 dishImage.color = Color.white;
+                dishImage.preserveAspect = true;
             }
-        }
-
-        if (r.MysteryDish && dishImage != null && timeUpDishSprite != null)
-        {
-            // 정체불명의 요리: 망한 요리 그림
-            dishImage.sprite = timeUpDishSprite;
-            dishImage.color = Color.white;
-            dishImage.preserveAspect = true;
         }
 
         string stars = new string('★', r.DishQuality) + new string('☆', 3 - r.DishQuality);
         string dishName = r.MadeRecipe?.Name ?? r.MadeDish.ToKorean();
-        string line = $"{dishName} · 퀄리티 {stars}";
-        if (r.MadeDish != r.TargetDish) line += $"\n(주제: {r.TargetDish.ToKorean()})";
-        if (r.ExactRecipe) line += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";
+        string lineOk = $"{dishName} · 퀄리티 {stars}";
+        if (r.MadeDish != r.TargetDish) lineOk += $"\n(주제: {r.TargetDish.ToKorean()})";
+        if (r.ExactRecipe) lineOk += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";
         if (r.WrongIngredients.Count > 0)
         {
             string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
-            line += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
+            lineOk += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
         }
-        SetText(dishText, line);
+        SetText(dishText, lineOk);
     }
 
     private IEnumerator CountUp(TMP_Text text, int target, bool showSign, string suffix)
