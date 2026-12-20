@@ -147,6 +147,30 @@ public class BGM : MonoBehaviour
         }
     }
 
+    public void SetSceneVolumeOverride(float volume, bool instant = false)
+    {
+        volume = Mathf.Clamp01(volume);
+        if (fadeCoroutine != null)
+        {
+            StopCoroutine(fadeCoroutine);
+            fadeCoroutine = null;
+        }
+
+        if (instant || fadeDuration <= 0f)
+        {
+            audioSource.volume = volume;
+        }
+        else
+        {
+            fadeCoroutine = StartCoroutine(FadeVolume(volume));
+        }
+    }
+
+    public void RestoreSceneVolume(bool instant = false)
+    {
+        ApplyVolumeForScene(SceneManager.GetActiveScene().name, instant);
+    }
+
     private IEnumerator FadeVolume(float targetVolume)
     {
         float startVolume = audioSource.volume;
