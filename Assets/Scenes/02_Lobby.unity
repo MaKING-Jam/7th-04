@@ -15209,7 +15209,7 @@ MonoBehaviour:
   destroyOnLoadScenes:
   - 01-1_Title
   defaultVolume: 1
-  quietVolume: 0.55
+  quietVolume: 0.4
   fadeDuration: 0.5
 --- !u!82 &1842646769
 AudioSource:

@@ -28,6 +28,8 @@ public class AudiencePopup : MonoBehaviour
     [SerializeField] private AudioClip cheerClip;
     [SerializeField] private AudioClip booClip;
     [SerializeField, Range(0f, 1f)] private float reactionVolume = 0.45f;
+    [SerializeField, Range(0f, 2f)] private float cheerVolumeScale = 1.0f;
+    [SerializeField, Range(0f, 2f)] private float booVolumeScale = 0.45f; // 야유만 낮춤
     [SerializeField] private float maxSfxSeconds = 0.7f;
     [SerializeField] private float fadeOutSeconds = 0.25f;
 
@@ -52,7 +54,7 @@ public class AudiencePopup : MonoBehaviour
     public void Applause(int points, string message = "좋아요! 관객 박수")
     {
         GameSession.AddApplause(points);
-        if (cheerClip != null) PlayReactionSfx(cheerClip);
+        if (cheerClip != null) PlayReactionSfx(cheerClip, cheerVolumeScale);
         if (applauseSprite != null) ShowArt(applauseSprite, $"+{Mathf.Abs(points)}", applauseTextColor);
         else Show($"{message} +{Mathf.Abs(points)}", applauseColor);
     }
@@ -60,28 +62,29 @@ public class AudiencePopup : MonoBehaviour
     public void Boo(int points, string message = "우우~ 관객 야유")
     {
         GameSession.AddBoo(points);
-        if (booClip != null) PlayReactionSfx(booClip);
+        if (booClip != null) PlayReactionSfx(booClip, booVolumeScale);
         if (booSprite != null) ShowArt(booSprite, $"-{Mathf.Abs(points)}", booTextColor);
         else Show($"{message} -{Mathf.Abs(points)}", booColor);
     }
-    private void PlayReactionSfx(AudioClip clip)
+
+    private void PlayReactionSfx(AudioClip clip, float volumeScale)
     {
         if (clip == null || sfxSource == null) return;
 
         if (sfxRoutine != null) StopCoroutine(sfxRoutine);
-        sfxRoutine = StartCoroutine(PlayTrimmedAndFade(clip));
+        sfxRoutine = StartCoroutine(PlayTrimmedAndFade(clip, volumeScale));
     }
 
-    private IEnumerator PlayTrimmedAndFade(AudioClip clip)
+    private IEnumerator PlayTrimmedAndFade(AudioClip clip, float volumeScale)
     {
-        float holdSeconds = Mathf.Max(0f, maxSfxSeconds - fadeOutSeconds);
+        float targetVolume = Mathf.Clamp01(reactionVolume * volumeScale);
         float clipLimit = clip.length > 0f ? Mathf.Min(maxSfxSeconds, clip.length) : maxSfxSeconds;
         float fade = Mathf.Min(fadeOutSeconds, clipLimit);
         float hold = Mathf.Max(0f, clipLimit - fade);
 
         sfxSource.Stop();
         sfxSource.clip = clip;
-        sfxSource.volume = reactionVolume;
+        sfxSource.volume = targetVolume;
         sfxSource.Play();
 
         if (hold > 0f)
@@ -92,12 +95,12 @@ public class AudiencePopup : MonoBehaviour
         {
             t += Time.deltaTime;
             float k = fade > 0f ? Mathf.Clamp01(t / fade) : 1f;
-            sfxSource.volume = Mathf.Lerp(reactionVolume, 0f, k);
+            sfxSource.volume = Mathf.Lerp(targetVolume, 0f, k);
             yield return null;
         }
 
         sfxSource.Stop();
-        sfxSource.volume = reactionVolume;
+        sfxSource.volume = targetVolume;
         sfxRoutine = null;
     }
     public void Show(string message, Color color)
