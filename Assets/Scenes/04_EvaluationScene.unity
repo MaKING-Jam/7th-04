@@ -1986,7 +1986,8 @@ MonoBehaviour:
   scoreSettings:
     correctIngredientPoints: 10
     wrongIngredientPenalty: 10
-    dishMatchBonus: 20
+    dishMatchBonus: 40
+    offThemePenalty: 30
     exactRecipeBonus: 15
     minigameSuccessPoints: 8
     minigameFailPenalty: 4
