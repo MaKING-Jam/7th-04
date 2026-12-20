@@ -1343,7 +1343,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &165351250
 Transform:
   m_ObjectHideFlags: 0
@@ -15202,14 +15202,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   defaultSceneName: 02_Lobby
   quietScenes:
-  - 03-1CutMinigame
-  - 03-2StirFryMinigame
+  - 03-1CutMinigameScene
+  - 03-2StirFryMinigameScene
   - 03-3_Frying
-  - 03-4BoilMinigame
+  - 03-4BoilMinigameScene
   destroyOnLoadScenes:
   - 01-1_Title
   defaultVolume: 1
-  quietVolume: 0.4
+  quietVolume: 0.3
   fadeDuration: 0.5
 --- !u!82 &1842646769
 AudioSource:
@@ -15221,7 +15221,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
+  m_audioClip: {fileID: 8300000, guid: 7424076fee45e1943a1dab116a2b1e91, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 1
   m_Pitch: 1

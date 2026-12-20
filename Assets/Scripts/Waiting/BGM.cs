@@ -37,8 +37,23 @@ public class BGM : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
-        quietSceneSet = new HashSet<string>(quietScenes);
-        destroySceneSet = new HashSet<string>(destroyOnLoadScenes);
+        quietSceneSet = new HashSet<string>();
+        foreach (string s in quietScenes)
+        {
+            if (!string.IsNullOrWhiteSpace(s))
+            {
+                quietSceneSet.Add(s.Trim());
+            }
+        }
+
+        destroySceneSet = new HashSet<string>();
+        foreach (string s in destroyOnLoadScenes)
+        {
+            if (!string.IsNullOrWhiteSpace(s))
+            {
+                destroySceneSet.Add(s.Trim());
+            }
+        }
 
         audioSource = GetComponent<AudioSource>();
         audioSource.loop = true;
@@ -95,11 +110,13 @@ public class BGM : MonoBehaviour
         }
 
         ApplyVolumeForScene(scene.name, instant: false);
+        Debug.Log($"[BGM] scene='{scene.name}' mode={mode} vol={audioSource.volume}");
     }
 
     private bool ShouldDestroyInScene(string sceneName)
     {
-        return destroySceneSet != null && destroySceneSet.Contains(sceneName);
+        string normalized = sceneName?.Trim() ?? string.Empty;
+        return destroySceneSet != null && destroySceneSet.Contains(normalized);
     }
 
     private void DestroySelf()
@@ -129,8 +146,18 @@ public class BGM : MonoBehaviour
 
     private void ApplyVolumeForScene(string sceneName, bool instant)
     {
-        bool isQuietScene = quietSceneSet != null && quietSceneSet.Contains(sceneName);
+        if (audioSource == null)
+        {
+            return;
+        }
+
+        string normalized = sceneName?.Trim() ?? string.Empty;
+        bool isQuietScene =
+            (quietSceneSet != null && quietSceneSet.Contains(normalized)) ||
+            (quietScenes != null && quietScenes.Exists(s => s != null && s.Trim() == normalized));
+
         float targetVolume = isQuietScene ? quietVolume : defaultVolume;
+        Debug.Log($"[BGM] match={isQuietScene} target={targetVolume} normalized='{normalized}'");
 
         if (fadeCoroutine != null)
         {
@@ -149,6 +176,11 @@ public class BGM : MonoBehaviour
 
     public void SetSceneVolumeOverride(float volume, bool instant = false)
     {
+        if (audioSource == null)
+        {
+            return;
+        }
+
         volume = Mathf.Clamp01(volume);
         if (fadeCoroutine != null)
         {
