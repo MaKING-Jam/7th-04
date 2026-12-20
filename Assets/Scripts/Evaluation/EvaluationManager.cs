@@ -433,6 +433,7 @@ public class EvaluationManager : MonoBehaviour
             {
                 line += $"\n<color=#{Hex(negativeColor)}>미완성 감점: −{r.IncompletePenalty}점</color>";
             }
+            line += OffThemeLine(r);
             SetText(dishText, line);
             return;
         }
@@ -453,6 +454,7 @@ public class EvaluationManager : MonoBehaviour
                 string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
                 line += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
             }
+            line += OffThemeLine(r);
             SetText(dishText, line);
             return;
         }
@@ -485,8 +487,13 @@ public class EvaluationManager : MonoBehaviour
             string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
             lineOk += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
         }
+        lineOk += OffThemeLine(r);
         SetText(dishText, lineOk);
     }
+
+    /// <summary>주제와 다른 요리 감점 안내 한 줄 (해당 없으면 빈 문자열)</summary>
+    private string OffThemeLine(ScoreBreakdown r) =>
+        r.OffThemePenalty > 0 ? $"\n<color=#{Hex(negativeColor)}>주제와 다른 요리: −{r.OffThemePenalty}점</color>" : "";
 
     private IEnumerator CountUp(TMP_Text text, int target, bool showSign, string suffix)
     {

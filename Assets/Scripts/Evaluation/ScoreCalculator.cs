@@ -15,7 +15,9 @@ public class ScoreSettings
     [Tooltip("레시피에 없는 재료 1개당 감점")]
     public int wrongIngredientPenalty = 10;
     [Tooltip("완성된 요리가 주제 요리(심사위원 선호 요리)와 같을 때")]
-    public int dishMatchBonus = 20;
+    public int dishMatchBonus = 40;
+    [Tooltip("주제와 다른 요리(정체불명 포함)를 내면 총점에서 감점. 주제를 안 맞추고는 이기기 어렵게")]
+    public int offThemePenalty = 30;
     [Tooltip("고른 재료가 레시피북과 정확히 일치할 때 (빠진 것도 남는 것도 없음)")]
     public int exactRecipeBonus = 15;
     [Tooltip("미니게임 성공 1회당")]
@@ -99,6 +101,9 @@ public class ScoreBreakdown
     public int Total;
     public int RivalScore;
 
+    /// <summary>주제와 다른 요리를 냈을 때 총점에서 빼는 점수</summary>
+    public int OffThemePenalty;
+
     /// <summary>요리 자체가 맛있는지 (심사 컷씬: 먹기 / 기침)</summary>
     public bool DishIsGood;
 
@@ -178,6 +183,17 @@ public static class ScoreCalculator
             }
         }
 
+        // 재료 점수는 항상 "주제 요리" 기준: 주제에 안 쓰는 재료는 엉뚱한 재료로 감점.
+        // (다른 요리를 정확히 만들어도 주제와 다르면 재료 점수를 받지 못하게)
+        SplitIngredients(null, b.TargetDish, b.WrongIngredients);
+
+        // 주제와 다른 요리(정체불명 포함) 감점. 주제 요리를 만들다 재료를 빠뜨린 경우는 미완성 감점만 받는다
+        bool attemptedTheme = b.MadeRecipe != null && b.MadeRecipe.Dish == b.TargetDish;
+        if (!attemptedTheme && GameSession.SelectedIngredients.Count > 0)
+        {
+            b.OffThemePenalty = s.offThemePenalty;
+        }
+
         // 미완성 요리 감점 (퍼포먼스가 높아도 패널티가 반영되도록 Total에서 차감)
         if (b.IncompleteDish)
         {
@@ -236,14 +252,16 @@ public static class ScoreCalculator
             : 0f;
         b.TimeBonus = Mathf.RoundToInt(ratio * s.timeBonusMax);
 
-        b.Total = b.RecipeScore + b.HiddenBonus + b.PerformanceScore + b.TimeBonus - b.IncompletePenalty;
-        // 피그마 04-0: 레시피 점수에 따라 먹기 / 기침
-        b.DishIsGood = b.RecipeScore >= s.goodDishThreshold;
-        b.DishQuality = b.RecipeScore >= s.greatDishThreshold ? 3 : b.DishIsGood ? 2 : 1;
+        b.Total = b.RecipeScore + b.HiddenBonus + b.PerformanceScore + b.TimeBonus - b.IncompletePenalty - b.OffThemePenalty;
+        b.DishQuality = b.RecipeScore >= s.greatDishThreshold ? 3 : b.RecipeScore >= s.goodDishThreshold ? 2 : 1;
         b.CrowdCheers = b.Total >= s.applauseThreshold;
 
         // 5) 라이벌
         b.RivalScore = RollRivalScore(s, rng);
+
+        // 심사 컷씬(먹기 / 기침)은 최종 승패와 맞춘다.
+        // 예전에는 레시피 점수만 봐서, 퍼포먼스·시간 보너스로 이겼는데도 심사위원이 기침하는 경우가 있었다
+        b.DishIsGood = b.Win;
 
         return b;
     }
