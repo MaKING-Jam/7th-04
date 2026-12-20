@@ -373,6 +373,7 @@ public class BoilMinigame : MonoBehaviour, IMinigame
             pot.anchoredPosition = potOrigin + new Vector2(0f, bob);
         }
         RefreshPotSprite(inZone);
+        UpdateBoilSounds(inZone);
 
         if (knob != null) knob.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(knobAngle, -knobAngle, temperature));
         keyA.Show(playing && coolerHeld, keyNormalSprite, keyPressedSprite);
@@ -394,6 +395,39 @@ public class BoilMinigame : MonoBehaviour, IMinigame
             if (look != null && look.ingredient == target) return look;
         }
         return potLooks[0];
+    }
+
+    // ───── 소리: 물 끓는 소리(구간 안에서 끓는 동안 반복), 넘치는 소리(넘칠 때 한 번) ─────
+    private AudioSource boilSource;
+    private AudioSource overflowSource;
+    private bool wasOverflowing;
+
+    private void UpdateBoilSounds(bool inZone)
+    {
+        if (boilSource == null)
+        {
+            boilSource = gameObject.AddComponent<AudioSource>();
+            boilSource.playOnAwake = false;
+            boilSource.loop = true;
+            boilSource.clip = SoundFx.GetClip("boiling");
+            overflowSource = gameObject.AddComponent<AudioSource>();
+            overflowSource.playOnAwake = false;
+            overflowSource.clip = SoundFx.GetClip("wateroverflow");
+        }
+
+        bool boiling = playing && inZone;
+        if (boiling && !boilSource.isPlaying && boilSource.clip != null) boilSource.Play();
+        else if (!boiling && boilSource.isPlaying) boilSource.Pause(); // 다시 구간에 들어오면 이어서 끓음
+
+        bool overflowing = (playing && !inZone && temperature > zoneCenter) || failedByOverflow;
+        if (overflowing && !wasOverflowing && overflowSource.clip != null) overflowSource.Play();
+        wasOverflowing = overflowing;
+    }
+
+    private void OnDisable()
+    {
+        if (boilSource != null) boilSource.Stop();
+        if (overflowSource != null) overflowSource.Stop();
     }
 
     private void RefreshPotSprite(bool inZone)
