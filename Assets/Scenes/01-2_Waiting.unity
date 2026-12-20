@@ -1694,8 +1694,8 @@ MonoBehaviour:
   - label: 
     icon: {fileID: 21300000, guid: d3a38819bf6d241478382942817a4a8d, type: 3}
   currentThemeIndex: -1
-  totalDurationSeconds: 420
-  remainingSeconds: 420
+  totalDurationSeconds: 300
+  remainingSeconds: 300
   isTimerRunning: 0
 --- !u!4 &1943798097
 Transform:
