@@ -9,20 +9,48 @@ public class FryingPlayer : MonoBehaviour
     public Sprite hurtSprite;     // 튀기기 아야.png
     public float hurtDuration = 0.6f;
 
+    [Header("피격 효과음")]
+    public AudioClip hurtClip;
+    [Range(0f, 1f)] public float hurtVolume = 0.8f;
+    public AudioSource fallbackSfxSource;
+
     private Coroutine hurtRoutine;
 
     void Awake()
     {
         if (!spriteRenderer) spriteRenderer = GetComponent<SpriteRenderer>();
         if (spriteRenderer && normalSprite) spriteRenderer.sprite = normalSprite;
+
+        if (!fallbackSfxSource) fallbackSfxSource = GetComponent<AudioSource>();
+        if (fallbackSfxSource)
+        {
+            fallbackSfxSource.playOnAwake = false;
+            fallbackSfxSource.loop = false;
+        }
     }
 
     public void PlayHurtFeedback()
     {
         if (!spriteRenderer || !hurtSprite) return;
 
+        PlayHurtSfx();
+
         if (hurtRoutine != null) StopCoroutine(hurtRoutine);
         hurtRoutine = StartCoroutine(HurtRoutine());
+    }
+
+    private void PlayHurtSfx()
+    {
+        if (hurtClip == null) return;
+
+        if (SfxManager.Instance != null)
+        {
+            SfxManager.Instance.PlayOneShot(hurtClip, hurtVolume);
+        }
+        else if (fallbackSfxSource != null)
+        {
+            fallbackSfxSource.PlayOneShot(hurtClip, hurtVolume);
+        }
     }
 
     IEnumerator HurtRoutine()
@@ -49,12 +77,11 @@ public class FryingPlayer : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-
         if (other.CompareTag("Oil"))
         {
             Destroy(other.gameObject);
-            FryingGameManager.Instance.OnHitOil();
+            if (FryingGameManager.Instance != null)
+                FryingGameManager.Instance.OnHitOil();
         }
     }
 }
-
