@@ -52,7 +52,7 @@ public class EvaluationManager : MonoBehaviour
     [SerializeField] private TMP_Text judgeLineText;
     [SerializeField] private string tastingTitle = "심사위원 시식 중…";
     [SerializeField] private string goodLine = "\"음~ 훌륭하군!\"";
-    [SerializeField] private string badLine = "\"콜록콜록…\"";
+    [SerializeField] private string badLine = "\"우욱....\"";
     [Header("시간 초과 (전역 7분 타이머 종료)")]
     [SerializeField] private string timeUpTitle = "시간 종료!";
     [SerializeField] private string timeUpLine = "\"시간이 다 됐는데… 요리가 없잖아!\"";
@@ -464,7 +464,13 @@ public class EvaluationManager : MonoBehaviour
         string stars = new string('★', r.DishQuality) + new string('☆', 3 - r.DishQuality);
         string dishName = r.MadeRecipe?.Name ?? r.MadeDish.ToKorean();
         string lineOk = $"{dishName} · 퀄리티 {stars}";
-        if (r.MadeDish != r.TargetDish) lineOk += $"\n(주제: {r.TargetDish.ToKorean()})";
+        if (r.MadeDish != r.TargetDish)
+        {
+            string theme = GameSession.ThemeIngredient.HasValue
+                ? $"{GameSession.ThemeIngredient.Value.ToKorean()}이(가) 주인공인 요리"
+                : r.TargetDish.ToKorean();
+            lineOk += $"\n(주제: {theme})";
+        }
         if (r.ExactRecipe) lineOk += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";
         SetText(dishText, lineOk);
     }

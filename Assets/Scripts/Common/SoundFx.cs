@@ -56,13 +56,38 @@ public class SoundFx : MonoBehaviour
         return clip;
     }
 
-    /// <summary>게임이 켜질 때 효과음을 미리 불러 둔다</summary>
+    /// <summary>효과음 파일 (다른 스크립트가 직접 재생할 때)</summary>
+    public static AudioClip GetClip(string name) => Load(name);
+
+    /// <summary>게임이 켜질 때 효과음을 미리 불러 두고, 소리를 들을 귀(AudioListener)를 챙긴다</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Preload()
     {
         Load(Boo);
         Load(Cheer);
         Load(DrumRoll);
+        SoundFx fx = Instance;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= fx.OnSceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += fx.OnSceneLoaded;
+        fx.EnsureListener();
+    }
+
+    private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => EnsureListener();
+
+    /// <summary>
+    /// 씬에 AudioListener가 없으면(예: 결과 발표 씬) 어떤 소리도 안 들린다.
+    /// 씬에 다른 귀가 없을 때만 이 오브젝트의 귀를 켜고, 있으면 꺼서 두 개가 겹치지 않게 한다
+    /// </summary>
+    private void EnsureListener()
+    {
+        AudioListener own = GetComponent<AudioListener>();
+        if (own == null) own = gameObject.AddComponent<AudioListener>();
+        bool other = false;
+        foreach (AudioListener listener in FindObjectsOfType<AudioListener>())
+        {
+            if (listener != own && listener.enabled && listener.gameObject.activeInHierarchy) { other = true; break; }
+        }
+        own.enabled = !other;
     }
 
     /// <summary>효과음 한 번 재생 (겹쳐서 재생 가능)</summary>

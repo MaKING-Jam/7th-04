@@ -39,6 +39,27 @@ public static class GameSession
 
     public static Difficulty Difficulty { get; set; } = Difficulty.Normal;
 
+    /// <summary>
+    /// 대기 화면에서 뽑은 주제 재료 ("새우이(가) 주인공인 요리"의 새우). 이 재료가 들어간 레시피면 주제를 맞춘 것.
+    /// 대기 화면을 거치지 않으면 null (그때는 TargetDish 하나만 주제)
+    /// </summary>
+    public static Ingredient? ThemeIngredient { get; set; }
+
+    /// <summary>레시피가 이번 판 주제에 맞는지: 주제 재료가 있으면 그 재료가 들어간 레시피, 없으면 주제 요리와 같은 종류</summary>
+    public static bool MatchesTheme(RecipeBook.Recipe recipe)
+    {
+        if (recipe == null) return false;
+        if (ThemeIngredient.HasValue)
+        {
+            foreach (Ingredient ingredient in recipe.Ingredients)
+            {
+                if (ingredient == ThemeIngredient.Value) return true;
+            }
+            return false;
+        }
+        return recipe.Dish == TargetDish;
+    }
+
     /// <summary>이번 판 주제가 가리키는 요리 (심사위원이 원하는 요리)</summary>
     public static Dish TargetDish { get; set; } = Dish.None;
 
@@ -154,7 +175,14 @@ public static class GameSession
         rng ??= new System.Random();
         if (target == Dish.None)
         {
-            target = RecipeBook.AllDishes[rng.Next(RecipeBook.AllDishes.Length)];
+            // 주제 재료가 있으면 그 재료가 들어가는 요리 중에서 고른다 (대기 화면 주제와 맞춤)
+            var dishChoices = new List<Dish>();
+            foreach (Dish dish in RecipeBook.AllDishes)
+            {
+                if (!ThemeIngredient.HasValue || RecipeBook.Contains(dish, ThemeIngredient.Value)) dishChoices.Add(dish);
+            }
+            if (dishChoices.Count == 0) dishChoices.AddRange(RecipeBook.AllDishes);
+            target = dishChoices[rng.Next(dishChoices.Count)];
         }
 
         TargetDish = target;
