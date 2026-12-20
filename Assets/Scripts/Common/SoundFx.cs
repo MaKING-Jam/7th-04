@@ -39,7 +39,31 @@ public class SoundFx : MonoBehaviour
         }
     }
 
-    private static AudioClip Load(string name) => Resources.Load<AudioClip>("Audio/" + name);
+    // 불러온 소리를 붙잡아 둔다. 붙잡지 않으면 씬이 바뀔 때 Unity가 "안 쓰는 에셋"으로 보고 내려 버려서
+    // 미니게임이 끝나고 로비로 넘어가는 순간 환호 소리가 뚝 끊겼다
+    private static readonly System.Collections.Generic.Dictionary<string, AudioClip> Cache =
+        new System.Collections.Generic.Dictionary<string, AudioClip>();
+
+    private static AudioClip Load(string name)
+    {
+        if (Cache.TryGetValue(name, out AudioClip cached) && cached != null) return cached;
+        AudioClip clip = Resources.Load<AudioClip>("Audio/" + name);
+        if (clip != null)
+        {
+            clip.LoadAudioData(); // 처음 재생할 때 늦게 나오거나 앞이 잘리지 않게 미리 불러 둠
+            Cache[name] = clip;
+        }
+        return clip;
+    }
+
+    /// <summary>게임이 켜질 때 효과음을 미리 불러 둔다</summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Preload()
+    {
+        Load(Boo);
+        Load(Cheer);
+        Load(DrumRoll);
+    }
 
     /// <summary>효과음 한 번 재생 (겹쳐서 재생 가능)</summary>
     public static void Play(string name, float volume = 1f)
