@@ -49,6 +49,24 @@ public class DifficultySync : MonoBehaviour
         GameSessionManager session = GameSessionManager.Instance;
         if (session == null) return;
         GameSession.Difficulty = ToDifficulty(session.difficulty);
+        GameSession.ThemeIngredient = ThemeFromIcon(session.CurrentTheme.icon);
+    }
+
+    /// <summary>대기 화면 주제 아이콘(Topic_Shrimp 등) 이름으로 주제 재료를 알아낸다</summary>
+    public static Ingredient? ThemeFromIcon(Sprite icon)
+    {
+        if (icon == null) return null;
+        string name = icon.name;
+        if (name.Contains("Shrimp")) return Ingredient.Shrimp;
+        if (name.Contains("Fish")) return Ingredient.Fish;
+        if (name.Contains("Egg")) return Ingredient.Egg;
+        if (name.Contains("Meat")) return Ingredient.Meat;
+        if (name.Contains("Rice")) return Ingredient.Rice;
+        if (name.Contains("Tomato")) return Ingredient.Tomato;
+        if (name.Contains("Lettuce")) return Ingredient.Lettuce;
+        if (name.Contains("Bun")) return Ingredient.Bun;
+        if (name.Contains("Spaghetti") || name.Contains("Noodle")) return Ingredient.SpaghettiNoodle;
+        return null;
     }
 
     public static Difficulty ToDifficulty(GameDifficulty value) => value switch

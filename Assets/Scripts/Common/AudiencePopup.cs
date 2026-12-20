@@ -40,6 +40,10 @@ public class AudiencePopup : MonoBehaviour
     {
 
         if (sfxSource == null) sfxSource = GetComponent<AudioSource>();
+        // 씬에 소리가 연결되지 않은 미니게임(자르기·삶기 등)도 공용 효과음으로 재생되게
+        if (sfxSource == null) sfxSource = gameObject.AddComponent<AudioSource>();
+        if (cheerClip == null) cheerClip = SoundFx.GetClip(SoundFx.Cheer);
+        if (booClip == null) booClip = SoundFx.GetClip(SoundFx.Boo);
         if (sfxSource != null)
         {
             sfxSource.playOnAwake = false;

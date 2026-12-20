@@ -159,6 +159,13 @@ public static class ScoreCalculator
             b.MadeRecipe = FindIncompleteCandidate(b.TargetDish);
         }
 
+        // 주제 재료(예: 새우)가 들어간 레시피면 주제를 맞춘 것 → 그 요리를 이번 판 주제 요리로 보고 계산
+        // (새우가 주제면 새우초밥·새우버거·새우튀김 샐러드·해산물 스파게티 모두 정답)
+        if (GameSession.ThemeIngredient.HasValue && GameSession.MatchesTheme(b.MadeRecipe))
+        {
+            b.TargetDish = b.MadeRecipe.Dish;
+        }
+
         int matched = SplitIngredients(b.MadeRecipe, b.TargetDish, b.WrongIngredients);
         bool hasTooManyWrong = b.MadeRecipe != null && b.WrongIngredients.Count >= matched;
 
@@ -292,7 +299,7 @@ public static class ScoreCalculator
             var needed = new List<Ingredient>(recipe.Ingredients);
             if (!selected.TrueForAll(needed.Contains)) continue;
             int missing = needed.Count - selected.Count;
-            bool isTarget = recipe.Dish == target;
+            bool isTarget = GameSession.ThemeIngredient.HasValue ? GameSession.MatchesTheme(recipe) : recipe.Dish == target;
             // 조리 안 하고 제출한 재료가 들어가는 레시피를 우선 (그 재료를 넣으려던 요리로 본다)
             int uncooked = GameSession.UncookedIngredients.FindAll(needed.Contains).Count;
             bool better = best == null

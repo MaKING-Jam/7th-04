@@ -2017,7 +2017,7 @@ MonoBehaviour:
   judgeLineText: {fileID: 1033802519}
   tastingTitle: "\uC2EC\uC0AC\uC704\uC6D0 \uC2DC\uC2DD \uC911\u2026"
   goodLine: "\"\uC74C~ \uD6CC\uB96D\uD558\uAD70!\""
-  badLine: "\"\uCF5C\uB85D\uCF5C\uB85D\u2026\""
+  badLine: "\"\uC6B0\uC6B1....\""
   timeUpTitle: "\uC2DC\uAC04 \uC885\uB8CC!"
   timeUpLine: "\"\uC2DC\uAC04\uC774 \uB2E4 \uB410\uB294\uB370\u2026 \uC694\uB9AC\uAC00
     \uC5C6\uC796\uC544!\""
