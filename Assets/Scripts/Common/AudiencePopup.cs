@@ -23,32 +23,83 @@ public class AudiencePopup : MonoBehaviour
     [SerializeField] private Color applauseTextColor = new Color(1f, 0.85f, 0.25f);
     [SerializeField] private Color booTextColor = new Color(0.95f, 0.3f, 0.25f);
 
+    [Header("관객 효과음 (볼륨·길이·페이드)")]
+    [SerializeField] private AudioSource sfxSource;
+    [SerializeField] private AudioClip cheerClip;
+    [SerializeField] private AudioClip booClip;
+    [SerializeField, Range(0f, 1f)] private float reactionVolume = 0.45f;
+    [SerializeField] private float maxSfxSeconds = 0.7f;
+    [SerializeField] private float fadeOutSeconds = 0.25f;
+
     private Coroutine hideRoutine;
+    private Coroutine sfxRoutine;
 
     private void Awake()
     {
+
+        if (sfxSource == null) sfxSource = GetComponent<AudioSource>();
+        if (sfxSource != null)
+        {
+            sfxSource.playOnAwake = false;
+            sfxSource.loop = false;
+        }
+
         if (popupRoot != null) popupRoot.SetActive(false);
         RefreshPerformance();
     }
 
-    /// <summary>박수: 퍼포먼스 +points 반영 후 팝업</summary>
+
     public void Applause(int points, string message = "좋아요! 관객 박수")
     {
         GameSession.AddApplause(points);
-        SoundFx.Play(SoundFx.Cheer);
+        if (cheerClip != null) PlayReactionSfx(cheerClip);
         if (applauseSprite != null) ShowArt(applauseSprite, $"+{Mathf.Abs(points)}", applauseTextColor);
         else Show($"{message} +{Mathf.Abs(points)}", applauseColor);
     }
 
-    /// <summary>야유: 퍼포먼스 −points 반영 후 팝업</summary>
     public void Boo(int points, string message = "우우~ 관객 야유")
     {
         GameSession.AddBoo(points);
-        SoundFx.Play(SoundFx.Boo);
+        if (booClip != null) PlayReactionSfx(booClip);
         if (booSprite != null) ShowArt(booSprite, $"-{Mathf.Abs(points)}", booTextColor);
         else Show($"{message} -{Mathf.Abs(points)}", booColor);
     }
+    private void PlayReactionSfx(AudioClip clip)
+    {
+        if (clip == null || sfxSource == null) return;
 
+        if (sfxRoutine != null) StopCoroutine(sfxRoutine);
+        sfxRoutine = StartCoroutine(PlayTrimmedAndFade(clip));
+    }
+
+    private IEnumerator PlayTrimmedAndFade(AudioClip clip)
+    {
+        float holdSeconds = Mathf.Max(0f, maxSfxSeconds - fadeOutSeconds);
+        float clipLimit = clip.length > 0f ? Mathf.Min(maxSfxSeconds, clip.length) : maxSfxSeconds;
+        float fade = Mathf.Min(fadeOutSeconds, clipLimit);
+        float hold = Mathf.Max(0f, clipLimit - fade);
+
+        sfxSource.Stop();
+        sfxSource.clip = clip;
+        sfxSource.volume = reactionVolume;
+        sfxSource.Play();
+
+        if (hold > 0f)
+            yield return new WaitForSeconds(hold);
+
+        float t = 0f;
+        while (t < fade)
+        {
+            t += Time.deltaTime;
+            float k = fade > 0f ? Mathf.Clamp01(t / fade) : 1f;
+            sfxSource.volume = Mathf.Lerp(reactionVolume, 0f, k);
+            yield return null;
+        }
+
+        sfxSource.Stop();
+        sfxSource.volume = reactionVolume;
+        sfxRoutine = null;
+    }
     public void Show(string message, Color color)
     {
         if (messageText != null) messageText.text = message;
