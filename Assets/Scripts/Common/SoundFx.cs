@@ -22,8 +22,8 @@ public class SoundFx : MonoBehaviour
     private const float BooDefaultScale = 0.171f; // 0.38 * 0.45
     private const float MinigameSceneScale = 1.0f; // 03-3에서 추가 감쇄 없음
 
-    private const float ReactionMaxSeconds = 1.2f;
-    private const float ReactionFadeOutSeconds = 0.15f;
+    private const float ReactionMaxSeconds = 1.2f;       // 기존 1.2f -> 2.003-1, 03-3, 03-4 체감용 (원본 길이 넘어가면 자동으로 clip.length로 제한됨)
+    private const float ReactionFadeOutSeconds = 0.15f;   // 기존 0.15f -> 0.25 끝부분 뚝 끊김 방지
 
     private static SoundFx instance;
     private AudioSource oneShot;
@@ -150,6 +150,7 @@ public class SoundFx : MonoBehaviour
 
         if (name == Cheer || name == Boo)
         {
+            
             if (fx.reactionFadeRoutine != null)
             {
                 fx.StopCoroutine(fx.reactionFadeRoutine);
