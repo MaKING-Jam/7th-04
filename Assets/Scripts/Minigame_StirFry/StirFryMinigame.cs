@@ -436,6 +436,7 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
         string key = ingredient switch
         {
             Ingredient.Bun => "bun",
+            Ingredient.Meat => "meat",
             _ => null
         };
         if (key == null) return;
