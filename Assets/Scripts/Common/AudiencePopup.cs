@@ -35,6 +35,7 @@ public class AudiencePopup : MonoBehaviour
     public void Applause(int points, string message = "좋아요! 관객 박수")
     {
         GameSession.AddApplause(points);
+        SoundFx.Play(SoundFx.Cheer);
         if (applauseSprite != null) ShowArt(applauseSprite, $"+{Mathf.Abs(points)}", applauseTextColor);
         else Show($"{message} +{Mathf.Abs(points)}", applauseColor);
     }
@@ -43,6 +44,7 @@ public class AudiencePopup : MonoBehaviour
     public void Boo(int points, string message = "우우~ 관객 야유")
     {
         GameSession.AddBoo(points);
+        SoundFx.Play(SoundFx.Boo);
         if (booSprite != null) ShowArt(booSprite, $"-{Mathf.Abs(points)}", booTextColor);
         else Show($"{message} -{Mathf.Abs(points)}", booColor);
     }

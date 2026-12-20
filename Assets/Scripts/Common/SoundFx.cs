@@ -1,0 +1,91 @@
+using System.Collections;
+using UnityEngine;
+
+/// <summary>
+/// 게임 공용 효과음. 소리 파일은 Assets/Resources/Audio/ 에 두고 이름으로 불러온다 (씬에 연결할 필요 없음).
+/// - boo: 미니게임 관객 야유
+/// - cheer: 미니게임 관객 박수 (추가 박수)
+/// - drumroll: 심사위원 판정(시식 ~ 스포트라이트) 배경음
+///
+/// 처음 쓸 때 스스로 생겨서 씬이 바뀌어도 남는다.
+/// </summary>
+public class SoundFx : MonoBehaviour
+{
+    public const string Boo = "boo";
+    public const string Cheer = "cheer";
+    public const string DrumRoll = "drumroll";
+
+    private static SoundFx instance;
+    private AudioSource oneShot;
+    private AudioSource loop;
+    private Coroutine fadeRoutine;
+
+    private static SoundFx Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                var go = new GameObject("SoundFx");
+                DontDestroyOnLoad(go);
+                instance = go.AddComponent<SoundFx>();
+                instance.oneShot = go.AddComponent<AudioSource>();
+                instance.oneShot.playOnAwake = false;
+                instance.loop = go.AddComponent<AudioSource>();
+                instance.loop.playOnAwake = false;
+                instance.loop.loop = true;
+            }
+            return instance;
+        }
+    }
+
+    private static AudioClip Load(string name) => Resources.Load<AudioClip>("Audio/" + name);
+
+    /// <summary>효과음 한 번 재생 (겹쳐서 재생 가능)</summary>
+    public static void Play(string name, float volume = 1f)
+    {
+        AudioClip clip = Load(name);
+        if (clip == null) return;
+        Instance.oneShot.PlayOneShot(clip, volume);
+    }
+
+    /// <summary>배경음처럼 반복 재생 (드럼롤). 이미 같은 소리가 나오고 있으면 그대로 둔다</summary>
+    public static void PlayLoop(string name, float volume = 1f)
+    {
+        AudioClip clip = Load(name);
+        if (clip == null) return;
+        SoundFx fx = Instance;
+        if (fx.fadeRoutine != null)
+        {
+            fx.StopCoroutine(fx.fadeRoutine);
+            fx.fadeRoutine = null;
+        }
+        if (fx.loop.isPlaying && fx.loop.clip == clip) return;
+        fx.loop.clip = clip;
+        fx.loop.volume = volume;
+        fx.loop.Play();
+    }
+
+    /// <summary>반복 재생 멈춤. fadeSeconds 동안 줄어들며 꺼진다</summary>
+    public static void StopLoop(float fadeSeconds = 0.25f)
+    {
+        if (instance == null || !instance.loop.isPlaying) return;
+        if (instance.fadeRoutine != null) instance.StopCoroutine(instance.fadeRoutine);
+        instance.fadeRoutine = instance.StartCoroutine(instance.FadeOut(fadeSeconds));
+    }
+
+    private IEnumerator FadeOut(float seconds)
+    {
+        float start = loop.volume;
+        float t = 0f;
+        while (t < seconds)
+        {
+            t += Time.unscaledDeltaTime;
+            loop.volume = Mathf.Lerp(start, 0f, t / seconds);
+            yield return null;
+        }
+        loop.Stop();
+        loop.volume = start;
+        fadeRoutine = null;
+    }
+}

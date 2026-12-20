@@ -210,7 +210,8 @@ public class EvaluationManager : MonoBehaviour
     {
         ScoreBreakdown r = Result;
 
-        // 1. 04-0 심사 컷씬
+        // 1. 04-0 심사 컷씬 (심사위원 시식 ~ 스포트라이트 판정까지 드럼롤)
+        SoundFx.PlayLoop(SoundFx.DrumRoll);
         yield return Wait(tastingSeconds);
         if (r.TimedOut)
         {
@@ -266,13 +267,13 @@ public class EvaluationManager : MonoBehaviour
         {
             SetText(crowdText, $"<color=#{Hex(positiveColor)}>관객 반응: 환호와 박수!</color>");
             SetActive(applauseEffect, true);
-            PlayClip(applauseClip);
+            PlayCrowd(true);
         }
         else
         {
             SetText(crowdText, $"<color=#{Hex(negativeColor)}>관객 반응: 우우~ 야유가 쏟아진다</color>");
             SetActive(booEffect, true);
-            PlayClip(booClip);
+            PlayCrowd(false);
         }
         yield return Wait(rowInterval);
 
@@ -336,6 +337,7 @@ public class EvaluationManager : MonoBehaviour
         }
 
         // 승패 그림 · 제목 · 관객 반응
+        SoundFx.StopLoop(0.2f); // 스포트라이트가 승자에게 멈추면 드럼롤 끝
         SetSprite(playerChefImage, r.Win ? playerWinSprite : playerLoseSprite);
         SetSprite(rivalChefImage, r.Win ? rivalLoseSprite : rivalWinSprite);
         SetText(cutsceneTitleText, r.Win
@@ -353,7 +355,7 @@ public class EvaluationManager : MonoBehaviour
                 if (!skipRequested) StartCoroutine(Pop(verdictCrowdImage.rectTransform, 0.25f));
             }
         }
-        PlayClip(r.Win ? applauseClip : booClip);
+        PlayCrowd(r.Win);
 
         skipRequested = false; // 발표 화면을 건너뛰어도 승패는 잠깐 보여 준다
         yield return Wait(verdictHoldSeconds);
@@ -567,6 +569,19 @@ public class EvaluationManager : MonoBehaviour
         SetSprite(judgeImage, sprite);
         if (judgeAnimator != null) judgeAnimator.SetTrigger(trigger);
         PlayClip(clip);
+    }
+
+    /// <summary>관객 박수/야유: 씬에 연결된 소리가 있으면 그것, 없으면 공용 효과음(cheer / boo)</summary>
+    private void PlayCrowd(bool cheer)
+    {
+        AudioClip clip = cheer ? applauseClip : booClip;
+        if (audioSource != null && clip != null) audioSource.PlayOneShot(clip);
+        else SoundFx.Play(cheer ? SoundFx.Cheer : SoundFx.Boo);
+    }
+
+    private void OnDisable()
+    {
+        SoundFx.StopLoop(0f); // 다시하기·나가기 등으로 씬을 떠나면 드럼롤 정지
     }
 
     private void PlayClip(AudioClip clip)

@@ -124,7 +124,8 @@ public static class ScoreCalculator
         var b = new ScoreBreakdown
         {
             TargetDish = GameSession.TargetDish,
-            MadeRecipe = RecipeBook.FindBestRecipe(GameSession.SelectedIngredients, GameSession.TargetDish)
+            // 고른 재료가 레시피와 정확히 같을 때만 그 요리로 인정 (하나라도 빠지거나 남으면 정체불명의 요리)
+            MadeRecipe = RecipeBook.FindExactRecipe(GameSession.SelectedIngredients)
         };
         b.MadeDish = b.MadeRecipe?.Dish ?? Dish.None;
 

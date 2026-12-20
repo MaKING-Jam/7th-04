@@ -48,9 +48,27 @@ public class FryingFlowBridge : MonoBehaviour
     {
         Ingredient ingredient = GameSession.CurrentIngredient ?? DefaultIngredient;
 
-        // 게임이 끝날 때까지 대기 (IsPlaying이 false가 되면 EndGame이 불린 것)
+        // 게임이 끝날 때까지 대기 (IsPlaying이 false가 되면 EndGame이 불린 것).
+        // 그동안 관객 환호/야유 그림이 새로 켜지면 효과음을 낸다 (튀기기 스크립트에는 소리가 없어서)
         yield return null;
-        while (frying != null && frying.IsPlaying) yield return null;
+        bool cheerShown = IsShown(frying.audienceCheer);
+        bool booShown = IsShown(frying.audienceBoo);
+        while (frying != null && frying.IsPlaying)
+        {
+            PlayOnAppear(frying.audienceCheer, ref cheerShown, SoundFx.Cheer);
+            PlayOnAppear(frying.audienceBoo, ref booShown, SoundFx.Boo);
+            yield return null;
+        }
+        if (frying != null)
+        {
+            // 끝날 때 켜지는 환호/야유도 놓치지 않게 한 번 더
+            yield return null;
+            if (frying != null)
+            {
+                PlayOnAppear(frying.audienceCheer, ref cheerShown, SoundFx.Cheer);
+                PlayOnAppear(frying.audienceBoo, ref booShown, SoundFx.Boo);
+            }
+        }
         if (frying == null) yield break; // 시간 초과 등으로 씬이 먼저 바뀜
         if (GameSession.TimedOut) yield break;
 
@@ -67,6 +85,15 @@ public class FryingFlowBridge : MonoBehaviour
 
         watchRoutine = null;
         GameScenes.TryLoad(GameScenes.Kitchen);
+    }
+
+    private static bool IsShown(GameObject go) => go != null && go.activeInHierarchy;
+
+    private static void PlayOnAppear(GameObject go, ref bool wasShown, string sound)
+    {
+        bool shown = IsShown(go);
+        if (shown && !wasShown) SoundFx.Play(sound);
+        wasShown = shown;
     }
 
     /// <summary>맞은 횟수(hits)가 최대(maxHits)보다 적으면 15초를 버틴 것 = 성공</summary>
