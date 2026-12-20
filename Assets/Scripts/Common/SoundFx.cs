@@ -1,5 +1,7 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 게임 공용 효과음. 소리 파일은 Assets/Resources/Audio/ 에 두고 이름으로 불러온다 (씬에 연결할 필요 없음).
@@ -15,10 +17,20 @@ public class SoundFx : MonoBehaviour
     public const string Cheer = "cheer";
     public const string DrumRoll = "drumroll";
 
+    // AudiencePopup 기준(ReactionVolume 0.38, CheerScale 1.0, BooScale 0.45)
+    private const float CheerDefaultScale = 0.38f;
+    private const float BooDefaultScale = 0.171f; // 0.38 * 0.45
+    private const float MinigameSceneScale = 1.0f; // 03-3에서 추가 감쇄 없음
+
+    private const float ReactionMaxSeconds = 1.2f;
+    private const float ReactionFadeOutSeconds = 0.15f;
+
     private static SoundFx instance;
     private AudioSource oneShot;
+    private AudioSource reactionSource;
     private AudioSource loop;
     private Coroutine fadeRoutine;
+    private Coroutine reactionFadeRoutine;
 
     private static SoundFx Instance
     {
@@ -29,8 +41,14 @@ public class SoundFx : MonoBehaviour
                 var go = new GameObject("SoundFx");
                 DontDestroyOnLoad(go);
                 instance = go.AddComponent<SoundFx>();
+
                 instance.oneShot = go.AddComponent<AudioSource>();
                 instance.oneShot.playOnAwake = false;
+
+                instance.reactionSource = go.AddComponent<AudioSource>();
+                instance.reactionSource.playOnAwake = false;
+                instance.reactionSource.loop = false;
+
                 instance.loop = go.AddComponent<AudioSource>();
                 instance.loop.playOnAwake = false;
                 instance.loop.loop = true;
@@ -41,8 +59,7 @@ public class SoundFx : MonoBehaviour
 
     // 불러온 소리를 붙잡아 둔다. 붙잡지 않으면 씬이 바뀔 때 Unity가 "안 쓰는 에셋"으로 보고 내려 버려서
     // 미니게임이 끝나고 로비로 넘어가는 순간 환호 소리가 뚝 끊겼다
-    private static readonly System.Collections.Generic.Dictionary<string, AudioClip> Cache =
-        new System.Collections.Generic.Dictionary<string, AudioClip>();
+    private static readonly Dictionary<string, AudioClip> Cache = new Dictionary<string, AudioClip>();
 
     private static AudioClip Load(string name)
     {
@@ -67,12 +84,12 @@ public class SoundFx : MonoBehaviour
         Load(Cheer);
         Load(DrumRoll);
         SoundFx fx = Instance;
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= fx.OnSceneLoaded;
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded += fx.OnSceneLoaded;
+        SceneManager.sceneLoaded -= fx.OnSceneLoaded;
+        SceneManager.sceneLoaded += fx.OnSceneLoaded;
         fx.EnsureListener();
     }
 
-    private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => EnsureListener();
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => EnsureListener();
 
     /// <summary>
     /// 씬에 AudioListener가 없으면(예: 결과 발표 씬) 어떤 소리도 안 들린다.
@@ -85,17 +102,92 @@ public class SoundFx : MonoBehaviour
         bool other = false;
         foreach (AudioListener listener in FindObjectsOfType<AudioListener>())
         {
-            if (listener != own && listener.enabled && listener.gameObject.activeInHierarchy) { other = true; break; }
+            if (listener != own && listener.enabled && listener.gameObject.activeInHierarchy)
+            {
+                other = true;
+                break;
+            }
         }
         own.enabled = !other;
     }
 
-    /// <summary>효과음 한 번 재생 (겹쳐서 재생 가능)</summary>
+    private static bool IsMinigameScene(string sceneName)
+    {
+        if (string.IsNullOrEmpty(sceneName)) return false;
+        return sceneName.StartsWith("03-1")
+            || sceneName.StartsWith("03-2")
+            || sceneName.StartsWith("03-3")
+            || sceneName.StartsWith("03-4");
+    }
+
+    private static float ResolveVolume(string name, float volume)
+    {
+        float finalVolume = volume;
+        bool inMinigame = IsMinigameScene(SceneManager.GetActiveScene().name);
+
+        if (name == Cheer)
+        {
+            finalVolume *= CheerDefaultScale;
+            if (inMinigame) finalVolume *= MinigameSceneScale;
+        }
+        else if (name == Boo)
+        {
+            finalVolume *= BooDefaultScale;
+            if (inMinigame) finalVolume *= MinigameSceneScale;
+        }
+
+        return Mathf.Clamp01(finalVolume);
+    }
+
+    /// <summary>효과음 한 번 재생 (환호/야유는 1.2초 길이 + 0.15초 페이드아웃 적용)</summary>
     public static void Play(string name, float volume = 1f)
     {
         AudioClip clip = Load(name);
         if (clip == null) return;
-        Instance.oneShot.PlayOneShot(clip, volume);
+
+        float finalVolume = ResolveVolume(name, volume);
+        SoundFx fx = Instance;
+
+        if (name == Cheer || name == Boo)
+        {
+            if (fx.reactionFadeRoutine != null)
+            {
+                fx.StopCoroutine(fx.reactionFadeRoutine);
+                fx.reactionFadeRoutine = null;
+            }
+            fx.reactionFadeRoutine = fx.StartCoroutine(fx.PlayReactionClip(clip, finalVolume));
+            return;
+        }
+
+        fx.oneShot.PlayOneShot(clip, finalVolume);
+    }
+
+    private IEnumerator PlayReactionClip(AudioClip clip, float targetVolume)
+    {
+        float clipLimit = clip.length > 0f ? Mathf.Min(ReactionMaxSeconds, clip.length) : ReactionMaxSeconds;
+        float fade = Mathf.Min(ReactionFadeOutSeconds, clipLimit);
+        float hold = Mathf.Max(0f, clipLimit - fade);
+
+        reactionSource.Stop();
+        reactionSource.clip = clip;
+        reactionSource.volume = targetVolume;
+        reactionSource.Play();
+
+        if (hold > 0f)
+            yield return new WaitForSecondsRealtime(hold);
+
+        float elapsed = 0f;
+        while (elapsed < fade)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float k = fade > 0f ? Mathf.Clamp01(elapsed / fade) : 1f;
+            reactionSource.volume = Mathf.Lerp(targetVolume, 0f, k);
+            yield return null;
+        }
+
+        reactionSource.Stop();
+        reactionSource.volume = targetVolume;
+        reactionFadeRoutine = null;
     }
 
     /// <summary>배경음처럼 반복 재생 (드럼롤). 이미 같은 소리가 나오고 있으면 그대로 둔다</summary>
