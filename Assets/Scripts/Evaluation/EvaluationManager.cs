@@ -423,18 +423,8 @@ public class EvaluationManager : MonoBehaviour
                 ? string.Join(", ", r.MissingIngredients.ConvertAll(i =>
                     GameSession.UncookedIngredients.Contains(i) ? $"{i.ToKorean()}(조리 안 함)" : i.ToKorean()))
                 : "일부 재료";
+            // 요리 칸에는 "미완성 요리 · 재료가 빠졌어요!" + 빠진 재료만 보여 준다 (감점 내역은 점수표에 이미 반영)
             string line = $"{incompleteDishLine}\n<color=#{Hex(negativeColor)}>빠진 재료: {missing}</color>";
-            if (r.WrongIngredients.Count > 0)
-            {
-                string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
-                line += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
-            }
-
-            if (r.IncompletePenalty > 0)
-            {
-                line += $"\n<color=#{Hex(negativeColor)}>미완성 감점: −{r.IncompletePenalty}점</color>";
-            }
-            line += OffThemeLine(r);
             SetText(dishText, line);
             return;
         }
@@ -449,14 +439,7 @@ public class EvaluationManager : MonoBehaviour
                 dishImage.preserveAspect = true;
             }
 
-            string line = "정체불명의 요리 · 레시피에 없는 조합이에요";
-            if (r.WrongIngredients.Count > 0)
-            {
-                string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
-                line += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
-            }
-            line += OffThemeLine(r);
-            SetText(dishText, line);
+            SetText(dishText, "정체불명의 요리 · 레시피에 없는 조합이에요");
             return;
         }
 
@@ -483,18 +466,8 @@ public class EvaluationManager : MonoBehaviour
         string lineOk = $"{dishName} · 퀄리티 {stars}";
         if (r.MadeDish != r.TargetDish) lineOk += $"\n(주제: {r.TargetDish.ToKorean()})";
         if (r.ExactRecipe) lineOk += $"\n<color=#{Hex(highlightColor)}>레시피 완벽 일치!</color>";
-        if (r.WrongIngredients.Count > 0)
-        {
-            string wrong = string.Join(", ", r.WrongIngredients.ConvertAll(i => i.ToKorean()));
-            lineOk += $"\n<color=#{Hex(negativeColor)}>엉뚱한 재료: {wrong} (−{scoreSettings.wrongIngredientPenalty}점씩)</color>";
-        }
-        lineOk += OffThemeLine(r);
         SetText(dishText, lineOk);
     }
-
-    /// <summary>주제와 다른 요리 감점 안내 한 줄 (해당 없으면 빈 문자열)</summary>
-    private string OffThemeLine(ScoreBreakdown r) =>
-        r.OffThemePenalty > 0 ? $"\n<color=#{Hex(negativeColor)}>주제와 다른 요리: −{r.OffThemePenalty}점</color>" : "";
 
     private IEnumerator CountUp(TMP_Text text, int target, bool showSign, string suffix)
     {
