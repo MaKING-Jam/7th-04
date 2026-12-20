@@ -96,8 +96,9 @@ public class WaitingScreenManager : MonoBehaviour
     /// <summary>미니게임으로 조리를 마쳤거나 요리에 넣기로 한 재료 (점수 계산에 쓰는 GameSession.SelectedIngredients)</summary>
     private static List<Ingredient> CookedIngredients => GameSession.SelectedIngredients;
 
-    /// <summary>요리 제출이 가능한지: 조리한 재료가 있거나, 지금 고른 재료가 있으면 된다</summary>
-    private bool CanSubmit => CookedIngredients.Count > 0 || HasSingleSelection;
+    /// <summary>요리 제출이 가능한지: 조리(또는 손질 없이 넣기)를 마친 재료가 1개 이상 있어야 한다.
+    /// 고르기만 하고 조리하지 않은 재료는 요리에 들어가지 않는다</summary>
+    private bool CanSubmit => CookedIngredients.Count > 0;
 
     // 조리 도구 버튼을 회색으로 만들기 전 원래 색 (다시 켤 때 되돌림)
     private readonly Dictionary<Image, Color> toolOriginalColors = new Dictionary<Image, Color>();
@@ -384,16 +385,14 @@ public class WaitingScreenManager : MonoBehaviour
 
         if (!CanSubmit)
         {
-            SetNotice("제출하기 전에 재료를 1개 이상 조리하거나 선택해야 합니다.");
+            SetNotice(selectedIngredient.HasValue
+                ? $"{selectedIngredient.Value.ToKorean()}은(는) 아직 조리하지 않았어요. 조리 도구로 먼저 손질하세요."
+                : "제출하기 전에 재료를 1개 이상 조리해야 합니다.");
             return;
         }
 
-        // 고르기만 하고 조리하지 않은 재료도 요리에 넣는다 (소스처럼 넣기만 하는 재료)
-        if (selectedIngredient.HasValue && !CookedIngredients.Contains(selectedIngredient.Value))
-        {
-            GameSession.TrySelectIngredient(selectedIngredient.Value);
-        }
-
+        // 고르기만 하고 조리하지 않은 재료는 넣지 않는다 (조리를 마친 재료만 요리에 들어감).
+        // 번처럼 손질이 없는 재료는 고르는 순간 이미 요리에 들어가 있다.
         SubmitAndMoveToJudging();
     }
 
