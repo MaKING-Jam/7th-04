@@ -7312,7 +7312,7 @@ MonoBehaviour:
   toolClickPreviewSeconds: 0.05
   plateImage: {fileID: 387131346}
   plateBeforeCookingSprite: {fileID: 21300000, guid: c3e25e4d35afa6d4d86e30184ebb1b47, type: 3}
-  plateAfterCookingSprite: {fileID: 21300000, guid: e033c90342cde4e4ca5b34173a286e53, type: 3}
+  plateAfterCookingSprite: {fileID: 21300000, guid: 26e65b8a9bc6d1b4fa3462ee601f50f4, type: 3}
   selectedSummaryText: {fileID: 331516146}
   noticeText: {fileID: 215881621}
   submitCookingButton: {fileID: 1662568023}
@@ -11594,7 +11594,7 @@ RectTransform:
   m_GameObject: {fileID: 1435261345}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 387131345}
@@ -11983,7 +11983,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -537.9, y: 117.9}
+  m_AnchoredPosition: {x: -551, y: 117.9}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1533354966
