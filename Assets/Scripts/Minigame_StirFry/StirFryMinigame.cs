@@ -243,12 +243,19 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
 
     // ───── 판정 ─────
 
+    [Header("사운드")]
+    [SerializeField] private AudioClip timingHitClip;
+    [SerializeField, Range(0f, 1f)] private float timingHitVolume = 1f;
+
     private void Judge()
     {
         cooldown = pressCooldown;
         if (InZone)
         {
             successes++;
+            if (SfxManager.Instance != null && timingHitClip != null)
+                SfxManager.Instance.PlayOneShot(timingHitClip, timingHitVolume);
+
             Applause(hitApplausePoints, "좋아요! 관객 박수");
             FlashZone(zoneHitColor);
             if (panRoutine != null) StopCoroutine(panRoutine);

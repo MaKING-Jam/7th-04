@@ -2025,6 +2025,8 @@ MonoBehaviour:
   useSampleDataWhenEmpty: 1
   autoPlay: 0
   autoPlayMissAttempt: 1
+  timingHitClip: {fileID: 8300000, guid: 46f3a2eb3288d1a458f42adb4ee506fd, type: 3}
+  timingHitVolume: 1
 --- !u!4 &1274933869
 Transform:
   m_ObjectHideFlags: 0
@@ -2048,6 +2050,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 334719854}
     m_Modifications:
+    - target: {fileID: 1360414778942577121, guid: f2e37ac81060cbc4c9cf7dba18eca813, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 39.1984
+      objectReference: {fileID: 0}
+    - target: {fileID: 1360414778942577121, guid: f2e37ac81060cbc4c9cf7dba18eca813, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 107
+      objectReference: {fileID: 0}
+    - target: {fileID: 1360414778942577121, guid: f2e37ac81060cbc4c9cf7dba18eca813, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -0.8309
+      objectReference: {fileID: 0}
     - target: {fileID: 4083125964281769129, guid: f2e37ac81060cbc4c9cf7dba18eca813, type: 3}
       propertyPath: m_Name
       value: timerframe
@@ -2118,7 +2132,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6828462704115850397, guid: f2e37ac81060cbc4c9cf7dba18eca813, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 477.3105
+      value: 476
       objectReference: {fileID: 0}
     - target: {fileID: 6828462704115850397, guid: f2e37ac81060cbc4c9cf7dba18eca813, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
