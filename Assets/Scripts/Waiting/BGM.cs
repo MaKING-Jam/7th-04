@@ -12,6 +12,9 @@ public class BGM : MonoBehaviour
     public string defaultSceneName = "MainScene";
     public List<string> quietScenes = new List<string> { "ShopScene", "InventoryScene", "PauseScene" };
 
+    [Header("진입 시 BGM 매니저를 파괴할 씬 목록 (시작 화면 등)")]
+    public List<string> destroyOnLoadScenes = new List<string> { "01_Title" };
+
     [Header("볼륨 설정")]
     [Range(0f, 1f)] public float defaultVolume = 1.0f;
     [Range(0f, 1f)] public float quietVolume = 0.25f;
@@ -19,7 +22,9 @@ public class BGM : MonoBehaviour
 
     private AudioSource audioSource;
     private HashSet<string> quietSceneSet;
+    private HashSet<string> destroySceneSet;
     private Coroutine fadeCoroutine;
+    private bool isDestroying;
 
     private void Awake()
     {
@@ -33,23 +38,37 @@ public class BGM : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         quietSceneSet = new HashSet<string>(quietScenes);
+        destroySceneSet = new HashSet<string>(destroyOnLoadScenes);
 
         audioSource = GetComponent<AudioSource>();
         audioSource.loop = true;
 
         SceneManager.sceneLoaded += OnSceneLoaded;
+
+        // 첫 실행 씬이 곧바로 파괴 대상 씬인 경우 방어
+        if (ShouldDestroyInScene(SceneManager.GetActiveScene().name))
+        {
+            DestroySelf();
+        }
     }
 
     private void OnDestroy()
     {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+
         if (Instance == this)
         {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
+            Instance = null;
         }
     }
 
     private void Start()
     {
+        if (isDestroying)
+        {
+            return;
+        }
+
         ApplyVolumeForScene(SceneManager.GetActiveScene().name, instant: true);
         if (!audioSource.isPlaying && audioSource.clip != null)
         {
@@ -59,12 +78,53 @@ public class BGM : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (isDestroying)
+        {
+            return;
+        }
+
+        if (ShouldDestroyInScene(scene.name))
+        {
+            DestroySelf();
+            return;
+        }
+
         if (!audioSource.isPlaying && audioSource.clip != null)
         {
             audioSource.Play();
         }
 
         ApplyVolumeForScene(scene.name, instant: false);
+    }
+
+    private bool ShouldDestroyInScene(string sceneName)
+    {
+        return destroySceneSet != null && destroySceneSet.Contains(sceneName);
+    }
+
+    private void DestroySelf()
+    {
+        isDestroying = true;
+
+        if (fadeCoroutine != null)
+        {
+            StopCoroutine(fadeCoroutine);
+            fadeCoroutine = null;
+        }
+
+        if (audioSource != null)
+        {
+            audioSource.Stop();
+        }
+
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+
+        Destroy(gameObject);
     }
 
     private void ApplyVolumeForScene(string sceneName, bool instant)
