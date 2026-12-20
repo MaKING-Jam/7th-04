@@ -146,6 +146,7 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
         };
 
         if (pan != null) panOrigin = pan.anchoredPosition;
+        ApplyIngredientPanArt();
         if (panImage != null && panIdleSprite != null)
         {
             panImage.sprite = panIdleSprite;
@@ -426,10 +427,37 @@ public class StirFryMinigame : MonoBehaviour, IMinigame
         SetText(timerText, string.Format(timerFormat, remaining / 60, remaining % 60));
     }
 
+    /// <summary>
+    /// 재료별 팬 그림. Resources/Pan/{이름}_idle.png, {이름}_toss.png 가 있으면 그 그림으로 바꾼다
+    /// (예: 번 → bun_idle / bun_toss). 없으면 씬에 연결된 기본 팬 그림 그대로
+    /// </summary>
+    private void ApplyIngredientPanArt()
+    {
+        string key = ingredient switch
+        {
+            Ingredient.Bun => "bun",
+            _ => null
+        };
+        if (key == null) return;
+        Sprite idle = LoadPanSprite(key + "_idle");
+        Sprite toss = LoadPanSprite(key + "_toss");
+        if (idle != null) panIdleSprite = idle;
+        if (toss != null) panTossSprite = toss;
+    }
+
+    private static Sprite LoadPanSprite(string name)
+    {
+        // 그림 가져오기 설정(Sprite/Texture)과 상관없이 쓰도록 텍스처로 불러와 스프라이트를 만든다
+        Texture2D texture = Resources.Load<Texture2D>("Pan/" + name);
+        if (texture == null) return null;
+        return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+    }
+
     private static string TitleFor(Ingredient ingredient) => ingredient switch
     {
         Ingredient.Meat => "고기 굽기",
         Ingredient.Egg => "달걀 굽기",
+        Ingredient.Bun => "햄버거 번 굽기",
         Ingredient.TomatoSauce => "토마토 소스 볶기",
         _ => $"{ingredient.ToKorean()} 볶기"
     };

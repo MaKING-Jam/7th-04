@@ -81,7 +81,7 @@ public static class RecipeBook
         {
             Dish.Burger, new Dictionary<Ingredient, Step[]>
             {
-                { Ingredient.Bun, new Step[0] }, // 번: 손질 없이 넣기만 함
+                { Ingredient.Bun, new[] { new Step(Ingredient.Bun, MinigameType.StirFry) } }, // 번: 굽기 (볶기·굽기 미니게임)
                 { Ingredient.Meat, new[] { new Step(Ingredient.Meat, MinigameType.StirFry) } },
                 { Ingredient.Tomato, new[] { new Step(Ingredient.Tomato, MinigameType.Cut) } },
                 { Ingredient.Lettuce, new[] { new Step(Ingredient.Lettuce, MinigameType.Cut) } },
@@ -155,7 +155,7 @@ public static class RecipeBook
 
     /// <summary>
     /// 이 재료를 이 요리에서 어떻게 손질하는지 (순서대로). 번처럼 손질이 없으면 빈 배열.
-    /// 요리에 안 쓰는 재료면 기본 미니게임 1개 (번은 어디서든 손질 없음)
+    /// 요리에 안 쓰는 재료면 기본 미니게임 1개
     /// </summary>
     public static IReadOnlyList<Step> GetSteps(Dish dish, Ingredient ingredient)
     {
@@ -163,7 +163,6 @@ public static class RecipeBook
         {
             return steps;
         }
-        if (ingredient == Ingredient.Bun) return new Step[0];
         return new[] { new Step(ingredient, DefaultMinigame(ingredient)) };
     }
 
@@ -180,6 +179,7 @@ public static class RecipeBook
         Ingredient.Rice => MinigameType.Boil,
         Ingredient.Meat => MinigameType.StirFry,
         Ingredient.TomatoSauce => MinigameType.StirFry,
+        Ingredient.Bun => MinigameType.StirFry,
         Ingredient.Shrimp => MinigameType.DeepFry,
         _ => MinigameType.Cut
     };
